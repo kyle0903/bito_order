@@ -504,83 +504,59 @@ export default function Home() {
                 </div>
               </div>
 
-              <div className="flex flex-col sm:flex-row sm:items-center gap-6">
-                <div className="flex-1 min-w-0 space-y-4">
-                  <div>
-                    <p className="text-4xl font-bold text-primary-300 tabular-nums">
-                      {loading || (life.isConfigured && !life.accounts && !life.error)
-                        ? '...'
-                        : `NT$ ${formatAmount(life.accounts ? netWorth : totalValueTWD, { maximumFractionDigits: 0 })}`}
-                    </p>
-                    {life.error && <p className="text-xs text-danger-400 mt-1">生活帳戶讀取失敗：{life.error}</p>}
-                  </div>
-
-                  {/* 組成：投資資產、生活資金（已扣卡費）、緊急預備金，與占淨資產比例 */}
-                  {!loading && (
-                    <div className="space-y-2">
-                      {compositionRows.map(row => (
-                        <div key={row.name} className="flex items-start justify-between gap-3 text-sm">
-                          <div className="min-w-0">
-                            <p className="text-neutral-200">
-                              <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{ backgroundColor: row.color }} />
-                              {row.name}
-                            </p>
-                            {row.sub && <p className={`text-xs pl-[18px] tabular-nums ${row.subClass || 'text-neutral-500'}`}>{row.sub}</p>}
-                          </div>
-                          <div className="text-right shrink-0 tabular-nums">
-                            <p className={`font-semibold ${row.value < 0 ? 'text-danger-400' : 'text-neutral-100'}`}>
-                              NT$ {formatAmount(row.value, { maximumFractionDigits: 0 })}
-                            </p>
-                            {life.accounts && netWorth > 0 && (
-                              <p className="text-xs text-neutral-500">{((row.value / netWorth) * 100).toFixed(1)}%</p>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {!loading && life.accounts && (
-                  <div className="w-40 h-40 shrink-0 self-center">
-                    <AssetPieChart data={compositionRows} showAmounts={showAmounts} />
-                  </div>
+              <div>
+                <p className="text-4xl font-bold text-primary-300 tabular-nums">
+                  {loading || (life.isConfigured && !life.accounts && !life.error)
+                    ? '...'
+                    : `NT$ ${formatAmount(life.accounts ? netWorth : totalValueTWD, { maximumFractionDigits: 0 })}`}
+                </p>
+                {!life.accounts && !loading && totalChange24hr !== 0 && (
+                  <p className={`text-sm mt-1 tabular-nums ${totalChange24hr > 0 ? 'text-success-400' : 'text-danger-400'}`}>
+                    今日 {totalChange24hr > 0 ? '+' : ''}{totalChange24hr.toFixed(2)}%
+                  </p>
                 )}
+                {life.error && <p className="text-xs text-danger-400 mt-1">生活帳戶讀取失敗：{life.error}</p>}
               </div>
             </CardContent>
           </Card>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-            {/* 投資累計損益走勢 */}
-            {!notionNotConfigured && (
+            {/* 資產組成：投資資產、生活資金（已扣卡費）、緊急預備金，與占淨資產比例 */}
+            {life.accounts && (
               <Card>
-                <CardHeader className="flex flex-row items-start justify-between">
-                  <div>
-                    <h3 className="text-base font-semibold text-neutral-100">投資累計損益</h3>
-                    {performanceLoading || !performance ? (
-                      <p className="text-2xl font-bold text-neutral-100 mt-1">...</p>
-                    ) : (() => {
-                      const profit = performance.overall.value - performance.overall.invested;
-                      const { xirr, since } = performance.overall;
-                      return (
-                        <div className="flex items-baseline gap-3 mt-1">
-                          <p className={`text-2xl font-bold tabular-nums ${profit >= 0 ? 'text-success-400' : 'text-danger-400'}`}>
-                            {profit >= 0 ? '+' : ''}NT$ {formatAmount(profit, { maximumFractionDigits: 0 })}
-                          </p>
-                          <p className="text-sm text-neutral-500 tabular-nums">
-                            年化 <span className={xirr === null ? '' : xirr >= 0 ? 'text-success-400' : 'text-danger-400'}>{formatPercent(xirr)}</span>
-                            {isUnderOneYear(since) ? '（未滿一年）' : ''}
-                          </p>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                  <Link href="/performance" className="text-sm text-primary-400 hover:text-primary-300 whitespace-nowrap">績效 →</Link>
+                <CardHeader className="flex flex-row items-center justify-between">
+                  <h3 className="text-base font-semibold text-neutral-100">資產組成</h3>
+                  <Link href="/settings" className="text-sm text-primary-400 hover:text-primary-300">帳戶設定</Link>
                 </CardHeader>
                 <CardContent>
-                  <div className="h-56">
-                    {performance && <PerformanceChart data={performance.series} showAmounts={showAmounts} />}
-                  </div>
+                  {loading ? (
+                    <p className="text-sm text-neutral-400">載入中...</p>
+                  ) : (
+                    <div className="flex flex-col sm:flex-row items-center gap-8">
+                      <div className="w-52 h-52 shrink-0">
+                        <AssetPieChart data={compositionRows} showAmounts={showAmounts} />
+                      </div>
+                      <div className="w-full space-y-3">
+                        {compositionRows.map(row => (
+                          <div key={row.name} className="flex items-start justify-between gap-3 text-base">
+                            <div className="min-w-0">
+                              <p className="text-neutral-100">
+                                <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{ backgroundColor: row.color }} />
+                                {row.name}
+                              </p>
+                              {row.sub && <p className={`text-xs pl-[18px] tabular-nums ${row.subClass || 'text-neutral-500'}`}>{row.sub}</p>}
+                            </div>
+                            <div className="text-right shrink-0 tabular-nums">
+                              <p className={`font-semibold ${row.value < 0 ? 'text-danger-400' : 'text-neutral-100'}`}>
+                                {netWorth > 0 ? `${((row.value / netWorth) * 100).toFixed(1)}%` : '--'}
+                              </p>
+                              <p className="text-xs text-neutral-500">NT$ {formatAmount(row.value, { maximumFractionDigits: 0 })}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             )}
@@ -628,6 +604,40 @@ export default function Home() {
               </CardContent>
             </Card>
           </div>
+
+          {/* 投資累計損益走勢 */}
+          {!notionNotConfigured && (
+            <Card className="mb-6">
+                <CardHeader className="flex flex-row items-start justify-between">
+                  <div>
+                    <h3 className="text-base font-semibold text-neutral-100">投資累計損益</h3>
+                    {performanceLoading || !performance ? (
+                      <p className="text-2xl font-bold text-neutral-100 mt-1">...</p>
+                    ) : (() => {
+                      const profit = performance.overall.value - performance.overall.invested;
+                      const { xirr, since } = performance.overall;
+                      return (
+                        <div className="flex items-baseline gap-3 mt-1">
+                          <p className={`text-2xl font-bold tabular-nums ${profit >= 0 ? 'text-success-400' : 'text-danger-400'}`}>
+                            {profit >= 0 ? '+' : ''}NT$ {formatAmount(profit, { maximumFractionDigits: 0 })}
+                          </p>
+                          <p className="text-sm text-neutral-500 tabular-nums">
+                            年化 <span className={xirr === null ? '' : xirr >= 0 ? 'text-success-400' : 'text-danger-400'}>{formatPercent(xirr)}</span>
+                            {isUnderOneYear(since) ? '（未滿一年）' : ''}
+                          </p>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                  <Link href="/performance" className="text-sm text-primary-400 hover:text-primary-300 whitespace-nowrap">績效 →</Link>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-56">
+                    {performance && <PerformanceChart data={performance.series} showAmounts={showAmounts} />}
+                  </div>
+                </CardContent>
+            </Card>
+          )}
 
           {/* 需要注意：只在有狀況時列出 */}
           <Card>
