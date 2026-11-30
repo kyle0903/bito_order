@@ -8,6 +8,9 @@ const STORAGE_KEY = 'notion_credentials';
 export interface NotionCredentials {
     apiToken: string;
     databaseId: string;
+    // 記帳 App 的帳戶與交易資料庫（選填，同一個 integration token）
+    accountsDbId?: string;
+    transactionsDbId?: string;
 }
 
 export interface UseNotionCredentialsReturn {

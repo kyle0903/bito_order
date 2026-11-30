@@ -10,6 +10,8 @@ export function getNotionCredentialsHeaders(credentials: NotionCredentials | nul
   return {
     'X-Notion-Token': credentials.apiToken,
     'X-Notion-Database-Id': credentials.databaseId,
+    ...(credentials.accountsDbId ? { 'X-Notion-Accounts-Db-Id': credentials.accountsDbId } : {}),
+    ...(credentials.transactionsDbId ? { 'X-Notion-Transactions-Db-Id': credentials.transactionsDbId } : {}),
   };
 }
 

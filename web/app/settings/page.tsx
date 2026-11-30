@@ -8,6 +8,7 @@ import Button from '@/components/Button';
 import AllocationTargetsCard from '@/components/AllocationTargetsCard';
 import BitfinexSettingsCard from '@/components/BitfinexSettingsCard';
 import TwFeeDiscountCard from '@/components/TwFeeDiscountCard';
+import LifeAccountsCard from '@/components/LifeAccountsCard';
 import { useCredentials } from '@/hooks/useCredentials';
 import { useNotionCredentials } from '@/hooks/useNotionCredentials';
 import { fetchWithNotionCredentials } from '@/lib/api';
@@ -111,7 +112,8 @@ export default function SettingsPage() {
 
   // Notion 儲存
   const handleNotionSave = () => {
-    saveNotionCredentials({ apiToken: notionApiToken, databaseId: notionDatabaseId });
+    // 保留生活帳戶的 Database ID（由生活帳戶卡片設定）
+    saveNotionCredentials({ ...notionCredentials, apiToken: notionApiToken, databaseId: notionDatabaseId });
     setNotionSaveSuccess(true);
     setNotionConnectionStatus('idle');
     setTimeout(() => setNotionSaveSuccess(false), 3000);
@@ -304,6 +306,8 @@ export default function SettingsPage() {
               </p>
             </CardContent>
           </Card>
+
+          <LifeAccountsCard credentials={notionCredentials} saveCredentials={saveNotionCredentials} />
 
           <BitfinexSettingsCard />
         </div>

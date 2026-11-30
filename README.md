@@ -6,7 +6,7 @@
 
 ### 📊 資產總覽 (`/`)
 一屏回答「現在狀況好不好」，細節放在其他頁：
-- **主卡**：投資資產（TWD / USD、今日加權漲跌）、累計總損益與整體 XIRR、累計損益迷你走勢（點擊進入績效頁）；USD/TWD 匯率與恐懼貪婪指數縮為小標籤
+- **主卡**：投資資產（TWD / USD、今日加權漲跌；連結生活帳戶後附淨資產 = 投資資產 + 生活資金 + 卡費）、累計總損益與整體 XIRR、累計損益迷你走勢（點擊進入績效頁）；USD/TWD 匯率與恐懼貪婪指數縮為小標籤
 - **需要注意**：配置偏離目標 ±5%（附建議買賣金額）、Bitfinex 閒置資金 ≥ 150 USD、放貸 7 天內到期；沒有狀況時顯示「一切正常」
 - **配置**：每個分類一列，長條為目前占比、白色刻度為目標
 - 資產列表以「代號 + 平台」為單位，附單價、幣種 / 公司圖示、彩色平台標籤與各自的未實現損益
@@ -54,6 +54,7 @@
 ### ⚙️ 設定 (`/settings`)
 - BitoPro API 憑證（API Key / Secret / Email）、Notion API 憑證（Token / Database ID）與 Bitfinex 唯讀 API 憑證（Key / Secret），含連線驗證
 - 目標配置編輯（加總須為 100%，預設 BTC 40%、放貸 50%、ETH 10%）
+- 生活帳戶：填入記帳 App 的帳戶與交易 Database ID（共用 Notion token，兩個資料庫需加入同一個 integration），唯讀計算各帳戶餘額
 - 憑證與目標配置皆儲存於瀏覽器 localStorage（憑證經 XOR + Base64 混淆）
 
 ---
@@ -146,7 +147,8 @@ web/
 │       │   └── interest/         #   各月份利息總和
 │       ├── notion/
 │       │   ├── assets/           #   持倉計算結果
-│       │   └── entries/          #   記帳紀錄 CRUD（[id] 為編輯 / 刪除）
+│       │   ├── entries/          #   記帳紀錄 CRUD（[id] 為編輯 / 刪除）
+│       │   └── accounts/         #   記帳 App 的生活帳戶餘額（唯讀）
 │       ├── performance/          # 帳本重建的淨值走勢與 XIRR
 │       ├── finance/
 │       │   ├── stock/[symbol]/   #   股票報價（Yahoo Finance）
@@ -166,6 +168,7 @@ web/
 │   ├── LendingCard.tsx           # 總覽頁的放貸區塊
 │   ├── BitfinexSettingsCard.tsx  # 設定頁的 Bitfinex 憑證
 │   ├── AllocationTargetsCard.tsx # 設定頁的目標配置編輯
+│   ├── LifeAccountsCard.tsx      # 設定頁的生活帳戶連結
 │   ├── TwFeeDiscountCard.tsx     # 設定頁的台股手續費折數
 │   └── Card / Button / Input / Select / Header / Toast
 │
@@ -175,6 +178,7 @@ web/
 │   ├── useBitfinexCredentials.ts # Bitfinex 憑證
 │   ├── useAllocationTargets.ts   # 目標配置
 │   ├── useLendingSummary.ts      # Bitfinex 放貸現況（放貸區塊與需要注意共用）
+│   ├── useLifeAccounts.ts        # 生活帳戶餘額（5 分鐘 sessionStorage 快取）
 │   ├── useTwFeeDiscount.ts       # 台股手續費折數
 │   ├── usePerformance.ts         # 績效資料
 │   └── useBitoProWebSocket.ts    # WebSocket 即時訂單簿
@@ -182,6 +186,7 @@ web/
 ├── lib/
 │   ├── ledger.ts                 # 記帳核心：型別、平均成本計算、分類規則（前後端共用）
 │   ├── notionLedger.ts           # Notion 讀寫（分頁查詢、欄位轉換）
+│   ├── lifeAccounts.ts           # 記帳 App 帳戶餘額（初始金額 + 交易加總，與 App 相同算法）
 │   ├── twStockFee.ts             # 台股手續費與證交稅計算
 │   ├── performance.ts            # 績效核心：每日淨值重建、現金流、XIRR
 │   ├── priceHistory.ts           # 歷史日線價格（FinMind / Yahoo，未還原價）

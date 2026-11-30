@@ -14,6 +14,7 @@ import { usePerformance, isUnderOneYear, formatPercent } from '@/hooks/usePerfor
 import PerformanceChart from '@/components/PerformanceChart';
 import LendingCard, { DAY_MS } from '@/components/LendingCard';
 import { useLendingSummary } from '@/hooks/useLendingSummary';
+import { useLifeAccounts } from '@/hooks/useLifeAccounts';
 import Link from 'next/link';
 
 /** Bitfinex 放貸單筆最低掛單金額（USD） */
@@ -54,6 +55,7 @@ export default function Home() {
   const { targets: allocationTargets } = useAllocationTargets();
   const { data: performance, loading: performanceLoading } = usePerformance();
   const { summary: lending, error: lendingError, isConfigured: lendingConfigured } = useLendingSummary();
+  const life = useLifeAccounts();
   const [assets, setAssets] = useState<AssetDisplay[]>([]);
   const [closedAssets, setClosedAssets] = useState<AssetDisplay[]>([]);
   const [paymentAssets, setPaymentAssets] = useState<AssetDisplay[]>([]); // 支付用途（不計入總資產）
@@ -452,6 +454,21 @@ export default function Home() {
                     <span className={`ml-2 ${totalChange24hr > 0 ? 'text-success-400' : 'text-danger-400'}`}>
                       {totalChange24hr > 0 ? '+' : ''}{totalChange24hr.toFixed(2)}% 今日
                     </span>
+                  )}
+                </p>
+              )}
+              {!loading && life.isConfigured && (
+                <p className="text-xs text-neutral-500 tabular-nums mt-1">
+                  {life.accounts ? (
+                    <>
+                      淨資產 <span className="text-neutral-200">NT$ {formatAmount(totalValueTWD + life.cash + life.creditCard, { maximumFractionDigits: 0 })}</span>
+                      （生活資金 NT$ {formatAmount(life.cash, { maximumFractionDigits: 0 })}
+                      {life.creditCard !== 0 && ` · 卡費 NT$ ${formatAmount(life.creditCard, { maximumFractionDigits: 0 })}`}）
+                    </>
+                  ) : life.error ? (
+                    <span className="text-danger-400">生活帳戶讀取失敗：{life.error}</span>
+                  ) : (
+                    '淨資產計算中...'
                   )}
                 </p>
               )}
