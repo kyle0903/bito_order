@@ -4,13 +4,14 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 import { Category } from '@/lib/ledger';
 
-interface CategoryData {
-  category: Category;
+type SliceData = {
+  name: string;
   value: number; // 現值 (TWD)
-}
+  color: string;
+};
 
 interface AssetPieChartProps {
-  data: CategoryData[];
+  data: SliceData[];
   showAmounts: boolean;
 }
 
@@ -25,10 +26,9 @@ export const CATEGORY_COLORS: Record<Category, string> = {
 };
 
 export default function AssetPieChart({ data, showAmounts }: AssetPieChartProps) {
-  // 依分類的現值準備圖表資料
+  // 只畫正值的區塊，由大到小
   const chartData = data
     .filter(item => item.value > 0)
-    .map(item => ({ name: item.category, value: item.value }))
     .sort((a, b) => b.value - a.value);
 
   // 計算總額
@@ -82,7 +82,7 @@ export default function AssetPieChart({ data, showAmounts }: AssetPieChartProps)
             {chartData.map((entry) => (
               <Cell
                 key={`cell-${entry.name}`}
-                fill={CATEGORY_COLORS[entry.name]}
+                fill={entry.color}
                 stroke="#1c1c1e"
               />
             ))}

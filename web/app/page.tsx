@@ -15,12 +15,15 @@ import PerformanceChart from '@/components/PerformanceChart';
 import LendingCard, { DAY_MS } from '@/components/LendingCard';
 import { useLendingSummary } from '@/hooks/useLendingSummary';
 import { useLifeAccounts } from '@/hooks/useLifeAccounts';
+import { useEmergencyFundTarget } from '@/hooks/useEmergencyFundTarget';
 import Link from 'next/link';
 
 /** Bitfinex 放貸單筆最低掛單金額（USD） */
 const LENDING_MIN_OFFER = 150;
 /** 放貸到期前幾天列入需要注意 */
 const LENDING_EXPIRY_DAYS = 7;
+/** 淨資產組成圓餅圖的顏色 */
+const COMPOSITION_COLORS = { invest: '#0A84FF', life: '#BF5AF2', emergency: '#64D2FF' };
 
 // 顯示用資料介面
 interface AssetDisplay {
@@ -56,6 +59,7 @@ export default function Home() {
   const { data: performance, loading: performanceLoading } = usePerformance();
   const { summary: lending, error: lendingError, isConfigured: lendingConfigured } = useLendingSummary();
   const life = useLifeAccounts();
+  const { target: emergencyTarget } = useEmergencyFundTarget();
   const [tab, setTab] = useState<'overview' | 'holdings' | 'lending'>('overview');
   const [assets, setAssets] = useState<AssetDisplay[]>([]);
   const [closedAssets, setClosedAssets] = useState<AssetDisplay[]>([]);
@@ -359,6 +363,19 @@ export default function Home() {
     }
   }
 
+  if (life.accounts) {
+    const spendable = life.cash + life.creditCard;
+    if (spendable < 0) {
+      attentions.push({ key: 'life-negative', text: `卡費超過生活資金 NT$ ${formatAmount(-spendable, { maximumFractionDigits: 0 })}` });
+    }
+    if (emergencyTarget > 0 && life.emergency < emergencyTarget) {
+      attentions.push({
+        key: 'emergency',
+        text: `緊急預備金 NT$ ${formatAmount(life.emergency, { maximumFractionDigits: 0 })}，低於目標 NT$ ${formatAmount(emergencyTarget, { maximumFractionDigits: 0 })}，還差 NT$ ${formatAmount(emergencyTarget - life.emergency, { maximumFractionDigits: 0 })}`,
+      });
+    }
+  }
+
   // 計算總資產的24小時加權平均變化百分比
   const totalChange24hr = totalValueTWD > 0
     ? assets
@@ -368,6 +385,32 @@ export default function Home() {
         return weightedSum + (asset.priceChange24hr * weight);
       }, 0)
     : 0;
+
+  // 淨資產組成（圓餅圖與列表共用）；未連結生活帳戶時只有投資資產
+  const amountText = (n: number) => `NT$ ${formatAmount(n, { maximumFractionDigits: 0 })}`;
+  const compositionRows: { name: string; value: number; color: string; sub?: string; subClass?: string }[] = [
+    {
+      name: '投資資產',
+      value: totalValueTWD,
+      color: COMPOSITION_COLORS.invest,
+      sub: totalChange24hr !== 0 ? `今日 ${totalChange24hr > 0 ? '+' : ''}${totalChange24hr.toFixed(2)}%` : undefined,
+      subClass: totalChange24hr > 0 ? 'text-success-400' : 'text-danger-400',
+    },
+    ...(life.accounts ? [
+      {
+        name: '生活資金',
+        value: life.cash + life.creditCard,
+        color: COMPOSITION_COLORS.life,
+        sub: `存款 ${amountText(life.cash)} − 卡費 ${amountText(-life.creditCard)}`,
+      },
+      {
+        name: '緊急預備金',
+        value: life.emergency,
+        color: COMPOSITION_COLORS.emergency,
+        sub: emergencyTarget > 0 ? `目標 ${amountText(emergencyTarget)}（${Math.round((life.emergency / emergencyTarget) * 100)}%）` : undefined,
+      },
+    ] : []),
+  ];
 
   // 計算單一資產的損益率
   const getProfitLossRate = (asset: AssetDisplay): number => {
@@ -461,47 +504,49 @@ export default function Home() {
                 </div>
               </div>
 
-              <div>
-                <p className="text-4xl font-bold text-primary-300 tabular-nums">
-                  {loading || (life.isConfigured && !life.accounts && !life.error)
-                    ? '...'
-                    : `NT$ ${formatAmount(life.accounts ? netWorth : totalValueTWD, { maximumFractionDigits: 0 })}`}
-                </p>
-                {life.error && <p className="text-xs text-danger-400 mt-1">生活帳戶讀取失敗：{life.error}</p>}
-              </div>
-
-              {/* 組成：投資資產、生活資金、緊急預備金、卡費 */}
-              {!loading && (
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-6">
+                <div className="flex-1 min-w-0 space-y-4">
                   <div>
-                    <p className="text-xs text-neutral-500">投資資產</p>
-                    <p className="font-semibold text-neutral-100 tabular-nums">NT$ {formatAmount(totalValueTWD, { maximumFractionDigits: 0 })}</p>
-                    {totalChange24hr !== 0 && (
-                      <p className={`text-xs tabular-nums ${totalChange24hr > 0 ? 'text-success-400' : 'text-danger-400'}`}>
-                        今日 {totalChange24hr > 0 ? '+' : ''}{totalChange24hr.toFixed(2)}%
-                      </p>
-                    )}
+                    <p className="text-4xl font-bold text-primary-300 tabular-nums">
+                      {loading || (life.isConfigured && !life.accounts && !life.error)
+                        ? '...'
+                        : `NT$ ${formatAmount(life.accounts ? netWorth : totalValueTWD, { maximumFractionDigits: 0 })}`}
+                    </p>
+                    {life.error && <p className="text-xs text-danger-400 mt-1">生活帳戶讀取失敗：{life.error}</p>}
                   </div>
-                  {life.accounts && (
-                    <>
-                      <div>
-                        <p className="text-xs text-neutral-500">生活資金</p>
-                        <p className="font-semibold text-neutral-100 tabular-nums">NT$ {formatAmount(life.cash, { maximumFractionDigits: 0 })}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-neutral-500">緊急預備金</p>
-                        <p className="font-semibold text-neutral-100 tabular-nums">NT$ {formatAmount(life.emergency, { maximumFractionDigits: 0 })}</p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-neutral-500">卡費</p>
-                        <p className={`font-semibold tabular-nums ${life.creditCard < 0 ? 'text-danger-400' : 'text-neutral-100'}`}>
-                          NT$ {formatAmount(life.creditCard, { maximumFractionDigits: 0 })}
-                        </p>
-                      </div>
-                    </>
+
+                  {/* 組成：投資資產、生活資金（已扣卡費）、緊急預備金，與占淨資產比例 */}
+                  {!loading && (
+                    <div className="space-y-2">
+                      {compositionRows.map(row => (
+                        <div key={row.name} className="flex items-start justify-between gap-3 text-sm">
+                          <div className="min-w-0">
+                            <p className="text-neutral-200">
+                              <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{ backgroundColor: row.color }} />
+                              {row.name}
+                            </p>
+                            {row.sub && <p className={`text-xs pl-[18px] tabular-nums ${row.subClass || 'text-neutral-500'}`}>{row.sub}</p>}
+                          </div>
+                          <div className="text-right shrink-0 tabular-nums">
+                            <p className={`font-semibold ${row.value < 0 ? 'text-danger-400' : 'text-neutral-100'}`}>
+                              NT$ {formatAmount(row.value, { maximumFractionDigits: 0 })}
+                            </p>
+                            {life.accounts && netWorth > 0 && (
+                              <p className="text-xs text-neutral-500">{((row.value / netWorth) * 100).toFixed(1)}%</p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </div>
-              )}
+
+                {!loading && life.accounts && (
+                  <div className="w-40 h-40 shrink-0 self-center">
+                    <AssetPieChart data={compositionRows} showAmounts={showAmounts} />
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
 
@@ -552,7 +597,10 @@ export default function Home() {
                 ) : (
                   <div className="flex flex-col sm:flex-row items-center gap-8">
                     <div className="w-52 h-52 shrink-0">
-                      <AssetPieChart data={allocationRows} showAmounts={showAmounts} />
+                      <AssetPieChart
+                        data={allocationRows.map(r => ({ name: r.category, value: r.value, color: CATEGORY_COLORS[r.category] }))}
+                        showAmounts={showAmounts}
+                      />
                     </div>
                     <div className="w-full space-y-3">
                       <div className="flex justify-between text-xs text-neutral-500">

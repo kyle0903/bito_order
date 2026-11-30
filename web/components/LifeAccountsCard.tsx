@@ -8,6 +8,7 @@ import { fetchWithNotionCredentials } from '@/lib/api';
 import { CREDIT_CARD_TYPE, summarizeLifeAccounts, type LifeAccount, type LifeAccountRole } from '@/lib/lifeAccounts';
 import type { NotionCredentials } from '@/hooks/useNotionCredentials';
 import { useLifeAccountRoles } from '@/hooks/useLifeAccountRoles';
+import { useEmergencyFundTarget } from '@/hooks/useEmergencyFundTarget';
 
 interface LifeAccountsCardProps {
   credentials: NotionCredentials | null;
@@ -26,6 +27,19 @@ export default function LifeAccountsCard({ credentials, saveCredentials }: LifeA
   const [message, setMessage] = useState('');
   const [accounts, setAccounts] = useState<LifeAccount[]>([]);
   const { roles, setRole } = useLifeAccountRoles();
+  const { target: emergencyTarget, saveTarget: saveEmergencyTarget } = useEmergencyFundTarget();
+  const [targetDraft, setTargetDraft] = useState('');
+  const [targetSaved, setTargetSaved] = useState(false);
+
+  useEffect(() => {
+    setTargetDraft(emergencyTarget > 0 ? String(emergencyTarget) : '');
+  }, [emergencyTarget]);
+
+  const handleTargetSave = () => {
+    saveEmergencyTarget(parseFloat(targetDraft || '0') || 0);
+    setTargetSaved(true);
+    setTimeout(() => setTargetSaved(false), 2000);
+  };
 
   const hasToken = !!credentials?.apiToken;
   const isLinked = !!(credentials?.accountsDbId && credentials.transactionsDbId);
@@ -152,6 +166,24 @@ export default function LifeAccountsCard({ credentials, saveCredentials }: LifeA
                   <span>生活資金 {formatTWD(cash)} · 緊急預備金 {formatTWD(emergency)} · 卡費 {formatTWD(card)}</span>
                   <span className="tabular-nums text-neutral-100 shrink-0">合計 {formatTWD(cash + emergency + card)}</span>
                 </div>
+              </div>
+            )}
+
+            {isLinked && (
+              <div className="flex items-end gap-3">
+                <div className="w-56">
+                  <Input
+                    label="緊急預備金目標金額（NT$）"
+                    type="number"
+                    min={0}
+                    placeholder="例如 6 個月生活費"
+                    value={targetDraft}
+                    onChange={e => setTargetDraft(e.target.value)}
+                  />
+                </div>
+                <Button variant="secondary" onClick={handleTargetSave}>
+                  {targetSaved ? '已儲存' : '儲存目標'}
+                </Button>
               </div>
             )}
 
