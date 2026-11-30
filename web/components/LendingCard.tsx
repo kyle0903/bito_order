@@ -11,6 +11,7 @@ interface LendingCardProps {
   error: string | null;
   performance: PerformanceResult | null;
   showAmounts: boolean;
+  defaultExpanded?: boolean;
 }
 
 export const DAY_MS = 86400000;
@@ -18,8 +19,8 @@ export const DAY_MS = 86400000;
 const formatDate = (ms: number) => new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
 /** 總覽頁的 Bitfinex 放貸區塊：放貸明細、閒置資金、USD / TWD 年化（資料由 useLendingSummary 提供） */
-export default function LendingCard({ summary, error, performance, showAmounts }: LendingCardProps) {
-  const [expanded, setExpanded] = useState(false);
+export default function LendingCard({ summary, error, performance, showAmounts, defaultExpanded = false }: LendingCardProps) {
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   const usd = (n: number) => (showAmounts ? `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '******');
   const apr = (dailyRate: number) => `${(dailyRate * 365 * 100).toFixed(2)}%`;

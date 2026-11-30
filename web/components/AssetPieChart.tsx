@@ -1,7 +1,6 @@
 'use client';
 
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
-import { PieLabelRenderProps } from 'recharts';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from 'recharts';
 
 import { Category } from '@/lib/ledger';
 
@@ -57,35 +56,28 @@ export default function AssetPieChart({ data, showAmounts }: AssetPieChartProps)
     return null;
   };
 
-  // 自定義標籤顯示百分比
-  const renderLabel = (props: PieLabelRenderProps): string | undefined => {
-    const { name, percent } = props;
-    if (typeof percent !== 'number' || percent < 0.05) return undefined;
-    return `${name || ''} ${(percent * 100).toFixed(1)}%`;
-  };
-
   if (chartData.length === 0) {
     return (
-      <div className="flex items-center justify-center h-64 text-neutral-400 text-sm">
+      <div className="flex items-center justify-center h-full text-neutral-400 text-sm">
         暫無資產資料
       </div>
     );
   }
 
+  // 圖例與目前 / 目標百分比由使用端另外排版，這裡只畫甜甜圈
   return (
-    <div className="w-full h-64">
+    <div className="w-full h-full">
       <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <Pie
             data={chartData}
             cx="50%"
             cy="50%"
-            innerRadius={50}
-            outerRadius={80}
+            innerRadius="62%"
+            outerRadius="95%"
             paddingAngle={2}
             dataKey="value"
-            label={renderLabel}
-            labelLine={false}
+            isAnimationActive={false}
           >
             {chartData.map((entry) => (
               <Cell
@@ -96,9 +88,6 @@ export default function AssetPieChart({ data, showAmounts }: AssetPieChartProps)
             ))}
           </Pie>
           <Tooltip content={<CustomTooltip />} isAnimationActive={false} cursor={false} />
-          <Legend 
-            formatter={(value) => <span className="text-xs text-neutral-400">{value}</span>}
-          />
         </PieChart>
       </ResponsiveContainer>
     </div>

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
 import Card, { CardHeader, CardContent } from '@/components/Card';
-import { CATEGORY_COLORS } from '@/components/AssetPieChart';
+import AssetPieChart, { CATEGORY_COLORS } from '@/components/AssetPieChart';
 import { AssetIcon, PlatformBadge } from '@/components/AssetBadges';
 import { useNotionCredentials } from '@/hooks/useNotionCredentials';
 import { fetchWithNotionCredentials } from '@/lib/api';
@@ -56,6 +56,7 @@ export default function Home() {
   const { data: performance, loading: performanceLoading } = usePerformance();
   const { summary: lending, error: lendingError, isConfigured: lendingConfigured } = useLendingSummary();
   const life = useLifeAccounts();
+  const [tab, setTab] = useState<'overview' | 'holdings' | 'lending'>('overview');
   const [assets, setAssets] = useState<AssetDisplay[]>([]);
   const [closedAssets, setClosedAssets] = useState<AssetDisplay[]>([]);
   const [paymentAssets, setPaymentAssets] = useState<AssetDisplay[]>([]); // 支付用途（不計入總資產）
@@ -327,8 +328,14 @@ export default function Home() {
       rebalanceTWD: (targetPct / 100) * totalValueTWD - value, // 正數＝需買入，負數＝需賣出
     };
   }).filter(row => row.value > 0 || row.targetPct > 0);
-  // 配置長條的刻度上限：讓最大的目前 / 目標占比接近滿版
-  const allocationScale = Math.max(...allocationRows.map(r => Math.max(r.currentPct, r.targetPct)), 1) * 1.05;
+  // 淨資產 = 投資資產 + 生活資金 + 卡費（卡費為負）
+  const netWorth = totalValueTWD + life.cash + life.creditCard;
+
+  const tabs: { key: typeof tab; label: string }[] = [
+    { key: 'overview', label: '總覽' },
+    { key: 'holdings', label: '持倉' },
+    ...(lendingConfigured ? [{ key: 'lending' as const, label: '放貸' }] : []),
+  ];
 
   // 需要注意：配置偏離、放貸閒置與即將到期
   const usd = (n: number) => (showAmounts ? `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}` : '******');
@@ -351,11 +358,6 @@ export default function Home() {
       }
     }
   }
-
-  // 計算總資產價值 (USD)
-  const totalValueUSD = exchangeRates?.USD && exchangeRates.USD > 0
-    ? totalValueTWD / exchangeRates.USD
-    : 0;
 
   // 計算總資產的24小時加權平均變化百分比
   const totalChange24hr = totalValueTWD > 0
@@ -404,181 +406,205 @@ export default function Home() {
         </div>
       )}
 
-      {/* 主卡：投資資產、累計總損益、績效走勢；市場資訊縮成小標籤 */}
-      <Card className="mb-6">
-        <CardContent className="py-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <p className="text-sm font-medium text-neutral-400">投資資產</p>
-              <button
-                onClick={toggleShowAmounts}
-                className="text-neutral-500 hover:text-neutral-300 transition-colors p-1 rounded-full hover:bg-neutral-800"
-                title={showAmounts ? '隱藏金額' : '顯示金額'}
-              >
-                {showAmounts ? (
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.64 0 8.577 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.64 0-8.577-3.007-9.964-7.178z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                ) : (
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
-                  </svg>
-                )}
-              </button>
-            </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              {exchangeRates && exchangeRates.USD > 0 && (
-                <span className="px-2.5 py-1 rounded-full bg-neutral-800 text-neutral-300 tabular-nums">USD/TWD {exchangeRates.USD}</span>
-              )}
-              {fearGreed && (
-                <span
-                  className="px-2.5 py-1 rounded-full tabular-nums"
-                  style={{ backgroundColor: `${fearGreed.color}20`, color: fearGreed.color }}
-                >
-                  恐懼貪婪 {fearGreed.value} {fearGreed.classification}
-                </span>
-              )}
-            </div>
-          </div>
+      {/* 頁籤：總覽只放關鍵數字與圖，明細收在持倉 / 放貸 */}
+      <div className="mb-6 inline-flex rounded-full bg-neutral-900 p-1">
+        {tabs.map(t => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+              tab === t.key ? 'bg-white/[0.12] text-white' : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-          <div className="flex flex-col md:flex-row md:items-end gap-6">
-            <div>
-              <p className="text-3xl font-bold text-primary-300 tabular-nums">
-                {loading ? '...' : `NT$ ${formatAmount(totalValueTWD, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`}
-              </p>
-              {!loading && (
-                <p className="text-sm text-neutral-400 tabular-nums mt-1">
-                  {exchangeRates?.USD && exchangeRates.USD > 0 && `≈ $${formatAmount(totalValueUSD, { minimumFractionDigits: 0, maximumFractionDigits: 0 })} USD`}
-                  {totalChange24hr !== 0 && (
-                    <span className={`ml-2 ${totalChange24hr > 0 ? 'text-success-400' : 'text-danger-400'}`}>
-                      {totalChange24hr > 0 ? '+' : ''}{totalChange24hr.toFixed(2)}% 今日
+      {tab === 'overview' && (
+        <>
+          {/* 主卡：淨資產與組成、累計損益 */}
+          <Card className="mb-6">
+            <CardContent className="py-5 space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-medium text-neutral-400">{life.isConfigured ? '淨資產' : '投資資產'}</p>
+                  <button
+                    onClick={toggleShowAmounts}
+                    className="text-neutral-500 hover:text-neutral-300 transition-colors p-1 rounded-full hover:bg-neutral-800"
+                    title={showAmounts ? '隱藏金額' : '顯示金額'}
+                  >
+                    {showAmounts ? (
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.64 0 8.577 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.64 0-8.577-3.007-9.964-7.178z" />
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                      </svg>
+                    ) : (
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {exchangeRates && exchangeRates.USD > 0 && (
+                    <span className="px-2.5 py-1 rounded-full bg-neutral-800 text-neutral-300 tabular-nums">USD/TWD {exchangeRates.USD.toFixed(2)}</span>
+                  )}
+                  {fearGreed && (
+                    <span
+                      className="px-2.5 py-1 rounded-full tabular-nums"
+                      style={{ backgroundColor: `${fearGreed.color}20`, color: fearGreed.color }}
+                    >
+                      恐懼貪婪 {fearGreed.value} {fearGreed.classification}
                     </span>
                   )}
-                </p>
-              )}
-              {!loading && life.isConfigured && (
-                <p className="text-xs text-neutral-500 tabular-nums mt-1">
-                  {life.accounts ? (
-                    <>
-                      淨資產 <span className="text-neutral-200">NT$ {formatAmount(totalValueTWD + life.cash + life.creditCard, { maximumFractionDigits: 0 })}</span>
-                      （生活資金 NT$ {formatAmount(life.cash, { maximumFractionDigits: 0 })}
-                      {life.creditCard !== 0 && ` · 卡費 NT$ ${formatAmount(life.creditCard, { maximumFractionDigits: 0 })}`}）
-                    </>
-                  ) : life.error ? (
-                    <span className="text-danger-400">生活帳戶讀取失敗：{life.error}</span>
-                  ) : (
-                    '淨資產計算中...'
-                  )}
-                </p>
-              )}
-            </div>
-
-            {!notionNotConfigured && (
-              <div>
-                <p className="text-sm font-medium text-neutral-400 mb-1">累計總損益</p>
-                {performanceLoading || !performance ? (
-                  <p className="text-2xl font-bold text-neutral-100">...</p>
-                ) : (() => {
-                  const profit = performance.overall.value - performance.overall.invested;
-                  const { xirr, since } = performance.overall;
-                  return (
-                    <>
-                      <p className={`text-2xl font-bold tabular-nums ${profit >= 0 ? 'text-success-400' : 'text-danger-400'}`}>
-                        {profit >= 0 ? '+' : ''}NT$ {formatAmount(profit, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                      </p>
-                      <p className="text-xs text-neutral-400 mt-1 tabular-nums">
-                        年化 <span className={xirr === null ? '' : xirr >= 0 ? 'text-success-400' : 'text-danger-400'}>{formatPercent(xirr)}</span>
-                        {' '}· 自 {since}{isUnderOneYear(since) ? '（未滿一年）' : ''}
-                      </p>
-                    </>
-                  );
-                })()}
-              </div>
-            )}
-
-            {!notionNotConfigured && (
-              <Link href="/performance" className="w-full md:w-auto md:flex-1 min-w-0 group">
-                <div className="h-16">
-                  {performance && <PerformanceChart data={performance.series} showAmounts={showAmounts} compact />}
                 </div>
-                <p className="text-xs text-primary-400 group-hover:text-primary-300 text-right mt-1">查看績效 →</p>
-              </Link>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+              </div>
 
-      {/* 需要注意：只在有狀況時列出 */}
-      {!loading && !notionNotConfigured && (
-        <Card className="mb-6">
-          <CardContent className="py-4">
-            {attentions.length === 0 ? (
-              <p className="text-sm text-neutral-400">
-                <span className="text-success-400 mr-2">✓</span>一切正常
-                <span className="text-neutral-500">：配置在目標 ±{ALLOCATION_TOLERANCE}% 內{lendingConfigured ? '，放貸無閒置或即將到期' : ''}</span>
-              </p>
-            ) : (
-              <>
-                <p className="text-sm font-semibold text-warning-400 mb-2">需要注意（{attentions.length}）</p>
-                <ul className="space-y-1.5">
-                  {attentions.map(item => (
-                    <li key={item.key} className="text-sm text-neutral-200 flex gap-2">
-                      <span className="text-warning-400">•</span>
-                      <span>{item.text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </CardContent>
-        </Card>
+              <div>
+                <p className="text-4xl font-bold text-primary-300 tabular-nums">
+                  {loading || (life.isConfigured && !life.accounts && !life.error)
+                    ? '...'
+                    : `NT$ ${formatAmount(life.accounts ? netWorth : totalValueTWD, { maximumFractionDigits: 0 })}`}
+                </p>
+                {life.error && <p className="text-xs text-danger-400 mt-1">生活帳戶讀取失敗：{life.error}</p>}
+              </div>
+
+              {/* 組成：投資資產、生活資金、卡費 */}
+              {!loading && (
+                <div className="grid grid-cols-3 gap-4 text-sm">
+                  <div>
+                    <p className="text-xs text-neutral-500">投資資產</p>
+                    <p className="font-semibold text-neutral-100 tabular-nums">NT$ {formatAmount(totalValueTWD, { maximumFractionDigits: 0 })}</p>
+                    {totalChange24hr !== 0 && (
+                      <p className={`text-xs tabular-nums ${totalChange24hr > 0 ? 'text-success-400' : 'text-danger-400'}`}>
+                        今日 {totalChange24hr > 0 ? '+' : ''}{totalChange24hr.toFixed(2)}%
+                      </p>
+                    )}
+                  </div>
+                  {life.accounts && (
+                    <>
+                      <div>
+                        <p className="text-xs text-neutral-500">生活資金</p>
+                        <p className="font-semibold text-neutral-100 tabular-nums">NT$ {formatAmount(life.cash, { maximumFractionDigits: 0 })}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-neutral-500">卡費</p>
+                        <p className={`font-semibold tabular-nums ${life.creditCard < 0 ? 'text-danger-400' : 'text-neutral-100'}`}>
+                          NT$ {formatAmount(life.creditCard, { maximumFractionDigits: 0 })}
+                        </p>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* 累計損益與迷你走勢 */}
+              {!notionNotConfigured && (
+                <Link href="/performance" className="flex items-center gap-4 pt-4 border-t border-neutral-800 group">
+                  <div className="shrink-0">
+                    <p className="text-xs text-neutral-500">投資累計損益</p>
+                    {performanceLoading || !performance ? (
+                      <p className="font-semibold text-neutral-100">...</p>
+                    ) : (() => {
+                      const profit = performance.overall.value - performance.overall.invested;
+                      const { xirr, since } = performance.overall;
+                      return (
+                        <>
+                          <p className={`font-semibold tabular-nums ${profit >= 0 ? 'text-success-400' : 'text-danger-400'}`}>
+                            {profit >= 0 ? '+' : ''}NT$ {formatAmount(profit, { maximumFractionDigits: 0 })}
+                          </p>
+                          <p className="text-xs text-neutral-500 tabular-nums">
+                            年化 <span className={xirr === null ? '' : xirr >= 0 ? 'text-success-400' : 'text-danger-400'}>{formatPercent(xirr)}</span>
+                            {isUnderOneYear(since) ? '（未滿一年）' : ''}
+                          </p>
+                        </>
+                      );
+                    })()}
+                  </div>
+                  <div className="flex-1 min-w-0 h-12">
+                    {performance && <PerformanceChart data={performance.series} showAmounts={showAmounts} compact />}
+                  </div>
+                  <span className="text-xs text-primary-400 group-hover:text-primary-300 whitespace-nowrap">績效 →</span>
+                </Link>
+              )}
+            </CardContent>
+          </Card>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* 投資配置：甜甜圈 + 目前 / 目標 */}
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <h3 className="text-base font-semibold text-neutral-100">投資配置</h3>
+                <Link href="/settings" className="text-sm text-primary-400 hover:text-primary-300">調整目標</Link>
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <p className="text-sm text-neutral-400">載入中...</p>
+                ) : (
+                  <div className="flex flex-col sm:flex-row items-center gap-6">
+                    <div className="w-40 h-40 shrink-0">
+                      <AssetPieChart data={allocationRows} showAmounts={showAmounts} />
+                    </div>
+                    <div className="w-full space-y-2">
+                      <div className="flex justify-between text-xs text-neutral-500">
+                        <span>分類</span>
+                        <span>目前 / 目標</span>
+                      </div>
+                      {allocationRows.map(row => {
+                        const offTarget = Math.abs(row.deviation) > ALLOCATION_TOLERANCE;
+                        return (
+                          <div key={row.category} className="flex items-center justify-between text-sm">
+                            <span className="text-neutral-100">
+                              <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{ backgroundColor: CATEGORY_COLORS[row.category] }} />
+                              {row.category}
+                            </span>
+                            <span className="tabular-nums">
+                              <span className={offTarget ? 'text-warning-400 font-semibold' : 'text-neutral-100'}>{row.currentPct.toFixed(1)}%</span>
+                              <span className="text-neutral-500"> / {row.targetPct.toFixed(0)}%</span>
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            {/* 需要注意：只在有狀況時列出 */}
+            <Card>
+              <CardHeader>
+                <h3 className={`text-base font-semibold ${attentions.length > 0 ? 'text-warning-400' : 'text-neutral-100'}`}>
+                  需要注意{attentions.length > 0 && `（${attentions.length}）`}
+                </h3>
+              </CardHeader>
+              <CardContent>
+                {loading ? (
+                  <p className="text-sm text-neutral-400">載入中...</p>
+                ) : attentions.length === 0 ? (
+                  <p className="text-sm text-neutral-400">
+                    <span className="text-success-400 mr-2">✓</span>一切正常
+                    <span className="block text-xs text-neutral-500 mt-1">配置在目標 ±{ALLOCATION_TOLERANCE}% 內{lendingConfigured ? '，放貸無閒置或即將到期' : ''}</span>
+                  </p>
+                ) : (
+                  <ul className="space-y-2">
+                    {attentions.map(item => (
+                      <li key={item.key} className="text-sm text-neutral-200 flex gap-2">
+                        <span className="text-warning-400">•</span>
+                        <span>{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        </>
       )}
 
-      {/* 配置：每個分類一列，長條為目前占比、白色刻度為目標 */}
-      <Card className="mb-6">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <h3 className="text-base font-semibold text-neutral-100">配置</h3>
-          <Link href="/settings" className="text-sm text-primary-400 hover:text-primary-300">調整目標</Link>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {loading ? (
-            <p className="text-sm text-neutral-400">載入中...</p>
-          ) : (
-            <>
-              {allocationRows.map(row => {
-                const offTarget = Math.abs(row.deviation) > ALLOCATION_TOLERANCE;
-                return (
-                  <div key={row.category} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3 text-sm">
-                    <span className="font-medium text-neutral-100 whitespace-nowrap">
-                      <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{ backgroundColor: CATEGORY_COLORS[row.category] }} />
-                      {row.category}
-                    </span>
-                    <div className="relative h-2 bg-neutral-800 rounded-full">
-                      <div
-                        className="absolute inset-y-0 left-0 rounded-full"
-                        style={{ width: `${(row.currentPct / allocationScale) * 100}%`, backgroundColor: CATEGORY_COLORS[row.category] }}
-                      />
-                      {row.targetPct > 0 && (
-                        <div
-                          className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-neutral-100"
-                          style={{ left: `${(row.targetPct / allocationScale) * 100}%` }}
-                        />
-                      )}
-                    </div>
-                    <span className="w-24 text-right tabular-nums whitespace-nowrap">
-                      <span className={offTarget ? 'text-warning-400 font-semibold' : 'text-neutral-100'}>{row.currentPct.toFixed(1)}%</span>
-                      <span className="text-neutral-500"> / {row.targetPct.toFixed(0)}%</span>
-                    </span>
-                  </div>
-                );
-              })}
-              <p className="text-xs text-neutral-500 pt-1">目前 / 目標；白色刻度為目標位置，黃字為偏離超過 ±{ALLOCATION_TOLERANCE}%</p>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
+      {tab === 'holdings' && (
+        <>
       {/* 資產列表 */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
@@ -771,11 +797,6 @@ export default function Home() {
         </CardContent>
       </Card>
 
-      {/* Bitfinex 放貸明細（設定 Bitfinex 憑證後顯示） */}
-      {lendingConfigured && (
-        <LendingCard summary={lending} error={lendingError} performance={performance} showAmounts={showAmounts} />
-      )}
-
       {/* 支付用途（如 Ether.fi 卡片），不計入總資產與配置 */}
       {!loading && paymentAssets.length > 0 && (
         <Card className="mt-6">
@@ -842,6 +863,12 @@ export default function Home() {
             </div>
           )}
         </Card>
+      )}
+        </>
+      )}
+
+      {tab === 'lending' && lendingConfigured && (
+        <LendingCard summary={lending} error={lendingError} performance={performance} showAmounts={showAmounts} defaultExpanded />
       )}
     </DashboardLayout>
   );
