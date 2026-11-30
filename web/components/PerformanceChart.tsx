@@ -7,7 +7,6 @@ import type { DailyPoint } from '@/lib/performance';
 interface PerformanceChartProps {
   data: DailyPoint[];
   showAmounts: boolean;
-  compact?: boolean; // 總覽頁的迷你走勢：無座標軸與提示框
 }
 
 const GAIN_COLOR = '#30d158'; // success-400
@@ -17,7 +16,7 @@ const formatTWD = (n: number) => `NT$ ${Math.round(n).toLocaleString('en-US')}`;
 const formatAxis = (n: number) => (Math.abs(n) >= 10000 ? `${Math.round(n / 10000).toLocaleString('en-US')}萬` : String(Math.round(n)));
 
 /** 累計損益（淨值 − 累計淨投入）走勢：0 以上為賺、以下為賠 */
-export default function PerformanceChart({ data, showAmounts, compact = false }: PerformanceChartProps) {
+export default function PerformanceChart({ data, showAmounts }:PerformanceChartProps) {
   const gradientId = `pnl-${useId().replace(/:/g, '')}`;
 
   if (data.length === 0) {
@@ -47,17 +46,16 @@ export default function PerformanceChart({ data, showAmounts, compact = false }:
 
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <LineChart data={points} margin={compact ? { top: 4, right: 0, bottom: 4, left: 0 } : { top: 8, right: 8, bottom: 0, left: 0 }}>
+      <LineChart data={points} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
             <stop offset={zeroOffset} stopColor={GAIN_COLOR} />
             <stop offset={zeroOffset} stopColor={LOSS_COLOR} />
           </linearGradient>
         </defs>
-        {!compact && <CartesianGrid vertical={false} stroke="#2c2c2e" />}
+        <CartesianGrid vertical={false} stroke="#2c2c2e" />
         <XAxis
           dataKey="date"
-          hide={compact}
           tick={{ fill: '#8e8e93', fontSize: 11 }}
           tickLine={false}
           axisLine={{ stroke: '#3a3a3c' }}
@@ -65,7 +63,7 @@ export default function PerformanceChart({ data, showAmounts, compact = false }:
           minTickGap={40}
         />
         <YAxis
-          hide={compact || !showAmounts}
+          hide={!showAmounts}
           width={56}
           tick={{ fill: '#8e8e93', fontSize: 11 }}
           tickLine={false}
@@ -74,13 +72,11 @@ export default function PerformanceChart({ data, showAmounts, compact = false }:
           domain={['auto', 'auto']}
         />
         <ReferenceLine y={0} stroke="#636366" strokeDasharray="4 4" />
-        {!compact && (
-          <Tooltip
-            content={<CustomTooltip />}
-            isAnimationActive={false}
-            cursor={{ stroke: '#636366', strokeWidth: 1 }}
-          />
-        )}
+        <Tooltip
+          content={<CustomTooltip />}
+          isAnimationActive={false}
+          cursor={{ stroke: '#636366', strokeWidth: 1 }}
+        />
         <Line
           name="累計損益"
           type="monotone"

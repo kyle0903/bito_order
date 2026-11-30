@@ -502,40 +502,44 @@ export default function Home() {
                   )}
                 </div>
               )}
+            </CardContent>
+          </Card>
 
-              {/* 累計損益與迷你走勢 */}
-              {!notionNotConfigured && (
-                <Link href="/performance" className="flex items-center gap-4 pt-4 border-t border-neutral-800 group">
-                  <div className="shrink-0">
-                    <p className="text-xs text-neutral-500">投資累計損益</p>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+            {/* 投資累計損益走勢 */}
+            {!notionNotConfigured && (
+              <Card>
+                <CardHeader className="flex flex-row items-start justify-between">
+                  <div>
+                    <h3 className="text-base font-semibold text-neutral-100">投資累計損益</h3>
                     {performanceLoading || !performance ? (
-                      <p className="font-semibold text-neutral-100">...</p>
+                      <p className="text-2xl font-bold text-neutral-100 mt-1">...</p>
                     ) : (() => {
                       const profit = performance.overall.value - performance.overall.invested;
                       const { xirr, since } = performance.overall;
                       return (
-                        <>
-                          <p className={`font-semibold tabular-nums ${profit >= 0 ? 'text-success-400' : 'text-danger-400'}`}>
+                        <div className="flex items-baseline gap-3 mt-1">
+                          <p className={`text-2xl font-bold tabular-nums ${profit >= 0 ? 'text-success-400' : 'text-danger-400'}`}>
                             {profit >= 0 ? '+' : ''}NT$ {formatAmount(profit, { maximumFractionDigits: 0 })}
                           </p>
-                          <p className="text-xs text-neutral-500 tabular-nums">
+                          <p className="text-sm text-neutral-500 tabular-nums">
                             年化 <span className={xirr === null ? '' : xirr >= 0 ? 'text-success-400' : 'text-danger-400'}>{formatPercent(xirr)}</span>
                             {isUnderOneYear(since) ? '（未滿一年）' : ''}
                           </p>
-                        </>
+                        </div>
                       );
                     })()}
                   </div>
-                  <div className="flex-1 min-w-0 h-12">
-                    {performance && <PerformanceChart data={performance.series} showAmounts={showAmounts} compact />}
+                  <Link href="/performance" className="text-sm text-primary-400 hover:text-primary-300 whitespace-nowrap">績效 →</Link>
+                </CardHeader>
+                <CardContent>
+                  <div className="h-56">
+                    {performance && <PerformanceChart data={performance.series} showAmounts={showAmounts} />}
                   </div>
-                  <span className="text-xs text-primary-400 group-hover:text-primary-300 whitespace-nowrap">績效 →</span>
-                </Link>
-              )}
-            </CardContent>
-          </Card>
+                </CardContent>
+              </Card>
+            )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* 投資配置：甜甜圈 + 目前 / 目標 */}
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
@@ -546,11 +550,11 @@ export default function Home() {
                 {loading ? (
                   <p className="text-sm text-neutral-400">載入中...</p>
                 ) : (
-                  <div className="flex flex-col sm:flex-row items-center gap-6">
-                    <div className="w-40 h-40 shrink-0">
+                  <div className="flex flex-col sm:flex-row items-center gap-8">
+                    <div className="w-52 h-52 shrink-0">
                       <AssetPieChart data={allocationRows} showAmounts={showAmounts} />
                     </div>
-                    <div className="w-full space-y-2">
+                    <div className="w-full space-y-3">
                       <div className="flex justify-between text-xs text-neutral-500">
                         <span>分類</span>
                         <span>目前 / 目標</span>
@@ -558,7 +562,7 @@ export default function Home() {
                       {allocationRows.map(row => {
                         const offTarget = Math.abs(row.deviation) > ALLOCATION_TOLERANCE;
                         return (
-                          <div key={row.category} className="flex items-center justify-between text-sm">
+                          <div key={row.category} className="flex items-center justify-between text-base">
                             <span className="text-neutral-100">
                               <span className="inline-block w-2.5 h-2.5 rounded-full mr-2" style={{ backgroundColor: CATEGORY_COLORS[row.category] }} />
                               {row.category}
@@ -575,9 +579,10 @@ export default function Home() {
                 )}
               </CardContent>
             </Card>
+          </div>
 
-            {/* 需要注意：只在有狀況時列出 */}
-            <Card>
+          {/* 需要注意：只在有狀況時列出 */}
+          <Card>
               <CardHeader>
                 <h3 className={`text-base font-semibold ${attentions.length > 0 ? 'text-warning-400' : 'text-neutral-100'}`}>
                   需要注意{attentions.length > 0 && `（${attentions.length}）`}
@@ -603,7 +608,6 @@ export default function Home() {
                 )}
               </CardContent>
             </Card>
-          </div>
         </>
       )}
 
