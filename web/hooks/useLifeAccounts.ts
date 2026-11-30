@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNotionCredentials } from '@/hooks/useNotionCredentials';
 import { fetchWithNotionCredentials } from '@/lib/api';
-import { CREDIT_CARD_TYPE, type LifeAccount } from '@/lib/lifeAccounts';
+import { summarizeLifeAccounts, type LifeAccount } from '@/lib/lifeAccounts';
+import { useLifeAccountRoles } from '@/hooks/useLifeAccountRoles';
 
 const CACHE_KEY = 'life_accounts_cache';
 const CACHE_TTL_MS = 5 * 60 * 1000; // 交易全部讀一次較慢，5 分鐘內沿用
@@ -11,6 +12,7 @@ const CACHE_TTL_MS = 5 * 60 * 1000; // 交易全部讀一次較慢，5 分鐘內
 /** 記帳 App 的帳戶餘額；未設定生活帳戶的 Database ID 時 isConfigured 為 false */
 export function useLifeAccounts() {
   const { credentials, isLoading: isCredLoading } = useNotionCredentials();
+  const { roles } = useLifeAccountRoles();
   const [accounts, setAccounts] = useState<LifeAccount[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -49,9 +51,8 @@ export function useLifeAccounts() {
     if (!isCredLoading) load();
   }, [isCredLoading, load]);
 
-  // 生活資金（信用卡以外）與卡費（信用卡餘額，通常為負）
-  const cash = (accounts || []).filter(a => a.type !== CREDIT_CARD_TYPE).reduce((sum, a) => sum + a.balance, 0);
-  const creditCard = (accounts || []).filter(a => a.type === CREDIT_CARD_TYPE).reduce((sum, a) => sum + a.balance, 0);
+  // 依設定頁指定的用途分成生活資金、緊急預備金、卡費（信用卡餘額，通常為負）；排除的帳戶不計
+  const { cash, emergency, creditCard } = summarizeLifeAccounts(accounts || [], roles);
 
-  return { accounts, cash, creditCard, loading, error, isConfigured, refresh: () => load(true) };
+  return { accounts, cash, emergency, creditCard, loading, error, isConfigured, refresh: () => load(true) };
 }

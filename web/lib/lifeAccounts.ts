@@ -11,6 +11,23 @@ export interface LifeAccount {
 
 export const CREDIT_CARD_TYPE = '信用卡';
 
+/** 帳戶用途（在設定頁指定，存 localStorage）：生活資金、緊急預備金，或排除（例如與投資帳本重複的帳戶） */
+export type LifeAccountRole = 'life' | 'emergency' | 'exclude';
+export type LifeAccountRoles = Record<string, LifeAccountRole>;
+
+/** 未指定時：一般帳戶算生活資金、信用卡算卡費 */
+export function summarizeLifeAccounts(accounts: LifeAccount[], roles: LifeAccountRoles) {
+  let cash = 0, emergency = 0, creditCard = 0;
+  for (const a of accounts) {
+    const role = roles[a.id] || 'life';
+    if (role === 'exclude') continue;
+    if (a.type === CREDIT_CARD_TYPE) creditCard += a.balance;
+    else if (role === 'emergency') emergency += a.balance;
+    else cash += a.balance;
+  }
+  return { cash, emergency, creditCard };
+}
+
 async function queryAll(notion: Client, databaseId: string): Promise<any[]> {
   const pages: any[] = [];
   let cursor: string | undefined = undefined;

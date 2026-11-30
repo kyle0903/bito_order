@@ -5,8 +5,9 @@ import Card, { CardHeader, CardContent } from '@/components/Card';
 import Input from '@/components/Input';
 import Button from '@/components/Button';
 import { fetchWithNotionCredentials } from '@/lib/api';
-import { CREDIT_CARD_TYPE, type LifeAccount } from '@/lib/lifeAccounts';
+import { CREDIT_CARD_TYPE, summarizeLifeAccounts, type LifeAccount, type LifeAccountRole } from '@/lib/lifeAccounts';
 import type { NotionCredentials } from '@/hooks/useNotionCredentials';
+import { useLifeAccountRoles } from '@/hooks/useLifeAccountRoles';
 
 interface LifeAccountsCardProps {
   credentials: NotionCredentials | null;
@@ -24,6 +25,7 @@ export default function LifeAccountsCard({ credentials, saveCredentials }: LifeA
   const [status, setStatus] = useState<'idle' | 'testing' | 'success' | 'error'>('idle');
   const [message, setMessage] = useState('');
   const [accounts, setAccounts] = useState<LifeAccount[]>([]);
+  const { roles, setRole } = useLifeAccountRoles();
 
   const hasToken = !!credentials?.apiToken;
   const isLinked = !!(credentials?.accountsDbId && credentials.transactionsDbId);
@@ -72,8 +74,7 @@ export default function LifeAccountsCard({ credentials, saveCredentials }: LifeA
     setMessage('');
   };
 
-  const cash = accounts.filter(a => a.type !== CREDIT_CARD_TYPE).reduce((s, a) => s + a.balance, 0);
-  const card = accounts.filter(a => a.type === CREDIT_CARD_TYPE).reduce((s, a) => s + a.balance, 0);
+  const { cash, emergency, creditCard: card } = summarizeLifeAccounts(accounts, roles);
 
   return (
     <Card>
@@ -112,20 +113,44 @@ export default function LifeAccountsCard({ credentials, saveCredentials }: LifeA
                 {message}
               </p>
             )}
+            {status === 'success' && accounts.length > 0 && (
+              <p className="text-xs text-neutral-500">與投資帳本重複的帳戶（例如記錄投入金額的交易所帳戶）請設為「不計入」，避免淨資產重複計算</p>
+            )}
 
             {status === 'success' && accounts.length > 0 && (
               <div className="rounded-2xl bg-neutral-800/50 divide-y divide-neutral-800 text-sm">
-                {accounts.map(a => (
-                  <div key={a.id} className="px-3 py-2 flex items-center justify-between">
-                    <span className="text-neutral-200">
-                      {a.name} <span className="text-xs text-neutral-500">{a.type}</span>
-                    </span>
-                    <span className={`tabular-nums ${a.balance < 0 ? 'text-danger-400' : 'text-neutral-100'}`}>{formatTWD(a.balance)}</span>
-                  </div>
-                ))}
-                <div className="px-3 py-2 flex items-center justify-between text-xs text-neutral-400">
-                  <span>生活資金 {formatTWD(cash)} · 卡費 {formatTWD(card)}</span>
-                  <span className="tabular-nums text-neutral-100">合計 {formatTWD(cash + card)}</span>
+                {accounts.map(a => {
+                  const role = roles[a.id] || 'life';
+                  const isCard = a.type === CREDIT_CARD_TYPE;
+                  return (
+                    <div key={a.id} className="px-3 py-2 flex items-center justify-between gap-3">
+                      <span className={`min-w-0 truncate ${role === 'exclude' ? 'text-neutral-500 line-through' : 'text-neutral-200'}`}>
+                        {a.name} <span className="text-xs text-neutral-500">{a.type}</span>
+                      </span>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className={`tabular-nums ${role === 'exclude' ? 'text-neutral-500' : a.balance < 0 ? 'text-danger-400' : 'text-neutral-100'}`}>{formatTWD(a.balance)}</span>
+                        <select
+                          value={role === 'exclude' ? 'exclude' : isCard ? 'life' : role}
+                          onChange={e => setRole(a.id, e.target.value as LifeAccountRole)}
+                          className="bg-neutral-900 text-neutral-200 text-xs rounded-lg px-2 py-1 border border-neutral-700"
+                        >
+                          {isCard ? (
+                            <option value="life">卡費</option>
+                          ) : (
+                            <>
+                              <option value="life">生活資金</option>
+                              <option value="emergency">緊急預備金</option>
+                            </>
+                          )}
+                          <option value="exclude">不計入</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="px-3 py-2 flex items-center justify-between gap-3 text-xs text-neutral-400">
+                  <span>生活資金 {formatTWD(cash)} · 緊急預備金 {formatTWD(emergency)} · 卡費 {formatTWD(card)}</span>
+                  <span className="tabular-nums text-neutral-100 shrink-0">合計 {formatTWD(cash + emergency + card)}</span>
                 </div>
               </div>
             )}

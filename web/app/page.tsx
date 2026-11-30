@@ -328,8 +328,8 @@ export default function Home() {
       rebalanceTWD: (targetPct / 100) * totalValueTWD - value, // 正數＝需買入，負數＝需賣出
     };
   }).filter(row => row.value > 0 || row.targetPct > 0);
-  // 淨資產 = 投資資產 + 生活資金 + 卡費（卡費為負）
-  const netWorth = totalValueTWD + life.cash + life.creditCard;
+  // 淨資產 = 投資資產 + 生活資金 + 緊急預備金 + 卡費（卡費為負；設為不計入的帳戶已排除）
+  const netWorth = totalValueTWD + life.cash + life.emergency + life.creditCard;
 
   const tabs: { key: typeof tab; label: string }[] = [
     { key: 'overview', label: '總覽' },
@@ -470,9 +470,9 @@ export default function Home() {
                 {life.error && <p className="text-xs text-danger-400 mt-1">生活帳戶讀取失敗：{life.error}</p>}
               </div>
 
-              {/* 組成：投資資產、生活資金、卡費 */}
+              {/* 組成：投資資產、生活資金、緊急預備金、卡費 */}
               {!loading && (
-                <div className="grid grid-cols-3 gap-4 text-sm">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-sm">
                   <div>
                     <p className="text-xs text-neutral-500">投資資產</p>
                     <p className="font-semibold text-neutral-100 tabular-nums">NT$ {formatAmount(totalValueTWD, { maximumFractionDigits: 0 })}</p>
@@ -487,6 +487,10 @@ export default function Home() {
                       <div>
                         <p className="text-xs text-neutral-500">生活資金</p>
                         <p className="font-semibold text-neutral-100 tabular-nums">NT$ {formatAmount(life.cash, { maximumFractionDigits: 0 })}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-neutral-500">緊急預備金</p>
+                        <p className="font-semibold text-neutral-100 tabular-nums">NT$ {formatAmount(life.emergency, { maximumFractionDigits: 0 })}</p>
                       </div>
                       <div>
                         <p className="text-xs text-neutral-500">卡費</p>
