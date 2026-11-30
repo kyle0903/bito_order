@@ -1,47 +1,25 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
 import Card from './Card';
-import { useBitfinexCredentials } from '@/hooks/useBitfinexCredentials';
-import { fetchWithBitfinexCredentials } from '@/lib/api';
 import { formatPercent, isUnderOneYear } from '@/hooks/usePerformance';
 import type { LendingSummary } from '@/lib/bitfinex';
 import type { PerformanceResult } from '@/lib/performance';
 
 interface LendingCardProps {
+  summary: LendingSummary | null;
+  error: string | null;
   performance: PerformanceResult | null;
   showAmounts: boolean;
 }
 
-const DAY_MS = 86400000;
+export const DAY_MS = 86400000;
 
 const formatDate = (ms: number) => new Date(ms + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
-/** 總覽頁的 Bitfinex 放貸區塊：放貸明細、閒置資金、USD / TWD 年化 */
-export default function LendingCard({ performance, showAmounts }: LendingCardProps) {
-  const { credentials, isConfigured } = useBitfinexCredentials();
-  const [summary, setSummary] = useState<LendingSummary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+/** 總覽頁的 Bitfinex 放貸區塊：放貸明細、閒置資金、USD / TWD 年化（資料由 useLendingSummary 提供） */
+export default function LendingCard({ summary, error, performance, showAmounts }: LendingCardProps) {
   const [expanded, setExpanded] = useState(false);
-
-  const fetchSummary = useCallback(async () => {
-    if (!isConfigured) return;
-    try {
-      setError(null);
-      const response = await fetchWithBitfinexCredentials('/api/bitfinex/summary', credentials);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.details || data.error || '讀取失敗');
-      setSummary(data.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : '讀取失敗');
-    }
-  }, [credentials, isConfigured]);
-
-  useEffect(() => {
-    fetchSummary();
-  }, [fetchSummary]);
-
-  if (!isConfigured) return null;
 
   const usd = (n: number) => (showAmounts ? `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '******');
   const apr = (dailyRate: number) => `${(dailyRate * 365 * 100).toFixed(2)}%`;
