@@ -40,8 +40,12 @@ export default function PerformancePage() {
   const profitRate = overall && overall.invested > 0 ? profit / overall.invested : null;
 
   const kpis = [
-    { label: '目前淨值', value: overall ? money(overall.value) : '...', color: 'text-primary-300' },
-    { label: '累計淨投入', value: overall ? money(overall.invested) : '...', color: 'text-neutral-100' },
+    {
+      label: '目前淨值',
+      value: overall ? money(overall.value) : '...',
+      color: 'text-primary-300',
+      sub: overall ? `淨投入 ${money(overall.invested)}（存入 − 取回）` : undefined,
+    },
     {
       label: '總損益',
       value: overall ? money(profit, true) : '...',
@@ -65,7 +69,7 @@ export default function PerformancePage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         {kpis.map(kpi => (
           <Card key={kpi.label}>
             <CardContent className="py-5">
@@ -79,7 +83,10 @@ export default function PerformancePage() {
 
       <Card className="mb-6">
         <CardHeader className="flex flex-row items-center justify-between">
-          <h3 className="text-base font-semibold text-neutral-100">淨值 vs 累計淨投入</h3>
+          <div>
+            <h3 className="text-base font-semibold text-neutral-100">累計損益走勢</h3>
+            <p className="text-xs text-neutral-500 mt-1">每天的淨值減去當時為止的淨投入；虛線以上為賺、以下為賠</p>
+          </div>
           <button onClick={refresh} disabled={loading} className="text-sm text-primary-400 hover:text-primary-300 disabled:opacity-50">
             {loading ? '計算中...' : '重新整理'}
           </button>
@@ -106,7 +113,7 @@ export default function PerformancePage() {
                 <tr className="text-xs font-semibold text-neutral-100">
                   <th className="px-4 py-3 text-left">分類</th>
                   <th className="px-4 py-3 text-right">現值</th>
-                  <th className="px-4 py-3 text-right">淨投入</th>
+                  <th className="px-4 py-3 text-right">總投入</th>
                   <th className="px-4 py-3 text-right">損益</th>
                   <th className="px-4 py-3 text-right">總報酬率</th>
                   <th className="px-4 py-3 text-right">年化 (XIRR)</th>
@@ -124,7 +131,7 @@ export default function PerformancePage() {
                         {row.category}
                       </td>
                       <td className="px-4 py-3 text-right tabular-nums text-neutral-100">{money(row.value)}</td>
-                      <td className="px-4 py-3 text-right tabular-nums text-neutral-300">{money(row.invested)}</td>
+                      <td className="px-4 py-3 text-right tabular-nums text-neutral-300">{money(row.contributed)}</td>
                       <td className={`px-4 py-3 text-right tabular-nums ${pnlColor(rowProfit)}`}>{money(rowProfit, true)}</td>
                       <td className={`px-4 py-3 text-right tabular-nums ${pnlColor(totalReturn)}`}>{formatPercent(totalReturn)}</td>
                       <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">

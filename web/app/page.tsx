@@ -566,7 +566,7 @@ export default function Home() {
                   );
                 })()}
               </div>
-              <div className="flex-1 h-16 min-w-0">
+              <div className="w-full h-16 md:w-auto md:flex-1 min-w-0">
                 {performance && <PerformanceChart data={performance.series} showAmounts={showAmounts} compact />}
               </div>
               <span className="text-sm text-primary-400 whitespace-nowrap">查看績效 →</span>
@@ -719,6 +719,13 @@ export default function Home() {
                                 </span>
                               )}
                             </div>
+                            <p className="text-xs text-neutral-400 tabular-nums">
+                              {asset.hasTWDPair
+                                ? `NT$ ${asset.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                : '無價格'}
+                              {asset.hasTWDPair && exchangeRates?.USD && exchangeRates.USD > 0 && shouldShowUsdForAsset(asset) &&
+                                ` ≈ $${(asset.price / exchangeRates.USD).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+                            </p>
                           </div>
                         </div>
                         {/* 損益率 */}
