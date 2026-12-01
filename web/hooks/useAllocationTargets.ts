@@ -13,7 +13,6 @@ export const DEFAULT_ALLOCATION_TARGETS: AllocationTargets = {
   BTC: 40,
   ETH: 10,
   放貸: 50,
-  現金: 0,
   其他: 0,
 };
 
