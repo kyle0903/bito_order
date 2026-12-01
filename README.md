@@ -36,7 +36,7 @@
 ### ✎ 記帳 (`/ledger`)
 - 新增買入、賣出、利息、股利、轉帳、兌換、調整七種紀錄
 - 轉帳與兌換一次產生轉出、轉入兩筆，並以 GroupId 綁定
-- 台股買賣輸入股數與成交單價即自動算出實付 / 實收（手續費 0.1425% × 設定頁折數，整股最低 20 元、零股 1 元；賣出另計證交稅，股票 0.3%、00 開頭 ETF 0.1%），金額仍可手動修正
+- 台股買賣：數量填股數（1 張 = 1000 股）、金額填交割款
 - 依平台、代號、類型篩選紀錄
 - 編輯與刪除（刪除為 Notion 封存，可從垃圾桶復原；成組紀錄會一起處理）
 
@@ -134,7 +134,7 @@
 
 Bitfinex API Key 請建立**唯讀**金鑰，只開啟 Wallets、Margin Funding、Account History 的讀取權限。
 
-**台股**：平台選「券商」、代號如 `0050.TW`，填股數與成交單價，金額自動帶入（記折扣後的實際成本，不管隔月退佣的時間差）。
+**台股**：平台選「券商」、代號如 `0050.TW`，數量填股數，金額填交割款（記折扣後的實際成本，不管隔月退佣的時間差）。
 
 **複委託（美股）**：台幣交割，直接照對帳單填實際扣款 / 入帳的台幣金額。
 
@@ -183,7 +183,6 @@ web/
 │   ├── BitfinexSettingsCard.tsx  # 設定頁的 Bitfinex 憑證
 │   ├── AllocationTargetsCard.tsx # 設定頁的目標配置編輯
 │   ├── LifeAccountsCard.tsx      # 設定頁的生活帳戶連結
-│   ├── TwFeeDiscountCard.tsx     # 設定頁的台股手續費折數
 │   └── Card / Button / Input / Select / Header / Toast
 │
 ├── hooks/
@@ -193,7 +192,6 @@ web/
 │   ├── useAllocationTargets.ts   # 目標配置
 │   ├── useLendingSummary.ts      # Bitfinex 放貸現況（放貸區塊與需要注意共用）
 │   ├── useLifeAccounts.ts        # 生活帳戶餘額（5 分鐘 sessionStorage 快取）
-│   ├── useTwFeeDiscount.ts       # 台股手續費折數
 │   ├── usePerformance.ts         # 績效資料
 │   └── useBitoProWebSocket.ts    # WebSocket 即時訂單簿
 │
@@ -201,7 +199,6 @@ web/
 │   ├── ledger.ts                 # 記帳核心：型別、平均成本計算、分類規則（前後端共用）
 │   ├── notionLedger.ts           # Notion 讀寫（分頁查詢、欄位轉換）
 │   ├── lifeAccounts.ts           # 記帳 App 帳戶餘額（初始金額 + 交易加總，與 App 相同算法）
-│   ├── twStockFee.ts             # 台股手續費與證交稅計算
 │   ├── performance.ts            # 績效核心：每日淨值重建、現金流、XIRR
 │   ├── priceHistory.ts           # 歷史日線價格（FinMind / Yahoo，未還原價）
 │   ├── bitoproClient.ts          # BitoPro REST API v3 瀏覽器端用戶端（直接呼叫，簽章在瀏覽器內計算）

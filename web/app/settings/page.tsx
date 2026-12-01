@@ -7,7 +7,6 @@ import Input from '@/components/Input';
 import Button from '@/components/Button';
 import AllocationTargetsCard from '@/components/AllocationTargetsCard';
 import BitfinexSettingsCard from '@/components/BitfinexSettingsCard';
-import TwFeeDiscountCard from '@/components/TwFeeDiscountCard';
 import LifeAccountsCard from '@/components/LifeAccountsCard';
 import { useCredentials } from '@/hooks/useCredentials';
 import { useNotionCredentials } from '@/hooks/useNotionCredentials';
@@ -464,8 +463,6 @@ export default function SettingsPage() {
           </Card>
 
           <AllocationTargetsCard />
-
-          <TwFeeDiscountCard />
 
           {/* 關於 */}
           <Card>
