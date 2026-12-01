@@ -204,7 +204,7 @@ export default function SettingsPage() {
   ];
 
   return (
-    <DashboardLayout title="設定">
+    <DashboardLayout title="設定" loading={isLoading || isNotionLoading}>
       <div className="mb-6 inline-flex rounded-full bg-neutral-900 p-1">
         {tabs.map(t => (
           <button

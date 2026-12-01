@@ -9,6 +9,7 @@ import { CREDIT_CARD_TYPE, summarizeLifeAccounts, type LifeAccount, type LifeAcc
 import type { NotionCredentials } from '@/hooks/useNotionCredentials';
 import { useLifeAccountRoles } from '@/hooks/useLifeAccountRoles';
 import { useEmergencyFundTarget } from '@/hooks/useEmergencyFundTarget';
+import { useReportPageLoading } from '@/components/PageLoading';
 
 interface LifeAccountsCardProps {
   credentials: NotionCredentials | null;
@@ -70,6 +71,7 @@ export default function LifeAccountsCard({ credentials, saveCredentials }: LifeA
   useEffect(() => {
     if (isLinked && status === 'idle' && credentials) test(credentials);
   }, [isLinked, status, credentials]); // eslint-disable-line react-hooks/exhaustive-deps
+  useReportPageLoading(isLinked && (status === 'idle' || status === 'testing'));
 
   const handleSave = () => {
     if (!credentials) return;

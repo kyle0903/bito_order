@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import Card, { CardHeader, CardContent } from '@/components/Card';
 import { getTwdTickers } from '@/lib/bitoproClient';
+import { useReportPageLoading } from './PageLoading';
 
 interface Ticker {
   pair: string;
@@ -24,6 +25,7 @@ export default function MarketPanel() {
   const [dragOverItem, setDragOverItem] = useState<string | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const savedOrderRef = useRef<string[] | null>(null);
+  useReportPageLoading(loading);
 
   // 從 localStorage 讀取排序設定
   useEffect(() => {

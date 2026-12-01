@@ -8,6 +8,7 @@ import { useBitfinexCredentials } from '@/hooks/useBitfinexCredentials';
 import { useNotionCredentials } from '@/hooks/useNotionCredentials';
 import { fetchWithBitfinexCredentials, fetchWithNotionCredentials } from '@/lib/api';
 import type { LedgerEntry, LedgerEntryInput } from '@/lib/ledger';
+import { useReportPageLoading } from './PageLoading';
 
 /** 自動同步的起算月：之前的月份保留手動紀錄 */
 const SYNC_START_MONTH = '2026-09';
@@ -96,6 +97,7 @@ export default function BitfinexInterestPanel() {
   useEffect(() => {
     if (!isBfxLoading && !isNotionLoading) load();
   }, [isBfxLoading, isNotionLoading, load]);
+  useReportPageLoading(isBfxLoading || isNotionLoading || loading);
 
   const toSync = rows.filter(r => !r.synced && (r.interest || 0) > 0);
 

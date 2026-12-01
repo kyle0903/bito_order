@@ -9,6 +9,7 @@ import { getOrders } from '@/lib/bitoproClient';
 import Link from 'next/link';
 import Button from '@/components/Button';
 import { LedgerEntryInput } from '@/lib/ledger';
+import { useReportPageLoading } from '@/components/PageLoading';
 
 interface Order {
   id: string;
@@ -46,7 +47,7 @@ const availablePairs = [
 ];
 
 export default function BitoProImportPanel() {
-  const { credentials, isConfigured } = useCredentials();
+  const { credentials, isConfigured, isLoading: isCredLoading } = useCredentials();
   const { credentials: notionCredentials } = useNotionCredentials();
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -100,9 +101,11 @@ export default function BitoProImportPanel() {
     }
   }, [credentials, isConfigured, selectedPairs]);
 
+  // 等憑證讀完才抓，避免一開始被當成「未設定」
   useEffect(() => {
-    fetchOrders();
-  }, [fetchOrders]);
+    if (!isCredLoading) fetchOrders();
+  }, [isCredLoading, fetchOrders]);
+  useReportPageLoading(isCredLoading || loading);
 
   const handlePairToggle = (pair: string) => {
     setSelectedPairs(prev =>

@@ -85,7 +85,7 @@ export default function AnalysisPage() {
   ];
 
   return (
-    <DashboardLayout title="分析">
+    <DashboardLayout title="分析" loading={isCredLoading || loading}>
       {error && (
         <div className="mb-6 p-4 rounded-2xl bg-danger-900/30 text-sm text-danger-400 flex items-center justify-between">
           <span>{error}</span>

@@ -283,7 +283,7 @@ export default function LedgerPage() {
   }
 
   return (
-    <DashboardLayout title="記帳">
+    <DashboardLayout title="記帳" loading={isCredLoading || loading}>
       {/* 新增 / 編輯表單 */}
       <Card className="mb-6">
         <CardHeader className="flex flex-row items-center justify-between">

@@ -7,6 +7,7 @@ import Button from '@/components/Button';
 import Select from '@/components/Select';
 import { useCredentials } from '@/hooks/useCredentials';
 import { useBitoProWebSocket } from '@/hooks/useBitoProWebSocket';
+import { useReportPageLoading } from '@/components/PageLoading';
 import { getBalance, getOrders, createOrder, cancelOrder as cancelBitoProOrder } from '@/lib/bitoproClient';
 import Link from 'next/link';
 
@@ -45,7 +46,7 @@ const orderTypes = [
 ];
 
 export default function TradingPanel() {
-  const { credentials, isConfigured } = useCredentials();
+  const { credentials, isConfigured, isLoading: isCredLoading } = useCredentials();
   const [pair, setPair] = useState('');
   const [orderType, setOrderType] = useState('market');
   const [side, setSide] = useState<'buy' | 'sell'>('buy');
@@ -93,9 +94,10 @@ export default function TradingPanel() {
     }
   }, [credentials, isConfigured]);
 
+  // 等憑證讀完才抓，避免一開始被當成「未設定」
   useEffect(() => {
-    fetchBalance();
-  }, [fetchBalance]);
+    if (!isCredLoading) fetchBalance();
+  }, [isCredLoading, fetchBalance]);
 
   // 獲取掛單
   const fetchOpenOrders = useCallback(async () => {
@@ -121,9 +123,11 @@ export default function TradingPanel() {
     }
   }, [credentials, isConfigured]);
 
+  useReportPageLoading(isCredLoading || balanceLoading || ordersLoading);
+
   useEffect(() => {
-    fetchOpenOrders();
-  }, [fetchOpenOrders]);
+    if (!isCredLoading) fetchOpenOrders();
+  }, [isCredLoading, fetchOpenOrders]);
 
   // 取消訂單
   const cancelOrder = async (orderId: string, orderPair: string) => {

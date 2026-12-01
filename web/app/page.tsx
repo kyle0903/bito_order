@@ -24,7 +24,7 @@ const LENDING_MIN_OFFER = 150;
 /** 放貸到期前幾天列入需要注意 */
 const LENDING_EXPIRY_DAYS = 7;
 /** 淨資產組成圓餅圖的顏色 */
-const COMPOSITION_COLORS = { invest: '#0A84FF', life: '#BF5AF2', emergency: '#64D2FF' };
+const COMPOSITION_COLORS = { invest: '#2F7FE0', life: '#D98200', emergency: '#16A37A' }; // 已用 dataviz 驗證器檢查深色模式與色弱辨識
 /** 風險摘要：高風險 = 加密貨幣（穩定幣與法幣除外） */
 const HIGH_RISK_CATEGORIES: AssetCategory[] = ['BTC', 'ETH', '其他'];
 const STABLE_SYMBOLS = ['TWD', 'USD', 'USDT', 'USDC'];
@@ -61,7 +61,7 @@ export default function Home() {
   const { credentials: notionCredentials, isConfigured: isNotionConfigured, isLoading: isNotionLoading } = useNotionCredentials();
   const { targets: allocationTargets } = useAllocationTargets();
   const { data: performance, loading: performanceLoading } = usePerformance();
-  const { summary: lending, error: lendingError, isConfigured: lendingConfigured } = useLendingSummary();
+  const { summary: lending, error: lendingError, isConfigured: lendingConfigured, loading: lendingLoading } = useLendingSummary();
   const life = useLifeAccounts();
   const { target: emergencyTarget } = useEmergencyFundTarget();
   const { limit: highRiskLimit } = useHighRiskLimit();
@@ -76,6 +76,7 @@ export default function Home() {
   const [notionNotConfigured, setNotionNotConfigured] = useState(false);
   const [exchangeRates, setExchangeRates] = useState<ExchangeRates | null>(null);
   const [fearGreed, setFearGreed] = useState<FearGreedData | null>(null);
+  const [extrasLoaded, setExtrasLoaded] = useState(false); // 匯率與恐懼貪婪指數
   const [showAmounts, setShowAmounts] = useState(false);
 
   // 從 localStorage 讀取顯示狀態
@@ -305,8 +306,7 @@ export default function Home() {
       }
     };
 
-    fetchExchangeRate();
-    fetchFearGreed();
+    Promise.allSettled([fetchExchangeRate(), fetchFearGreed()]).then(() => setExtrasLoaded(true));
   }, []);
 
   // 當 Notion 設定改變時重新取得資料
@@ -449,8 +449,12 @@ export default function Home() {
   };
 
 
+  // 所有資料第一次都載完才顯示整頁，避免圖表陸續跳出
+  const pageLoading = isNotionLoading || loading || performanceLoading || lendingLoading || !extrasLoaded
+    || (life.isConfigured && !life.accounts && !life.error);
+
   return (
-    <DashboardLayout title="資產總覽">
+    <DashboardLayout title="資產總覽" loading={pageLoading}>
       {/* Notion 未設定警告 */}
       {notionNotConfigured && (
         <div className="mb-6 p-4 rounded-2xl bg-warning-900/30 border border-warning-700/50">

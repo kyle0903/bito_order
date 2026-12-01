@@ -7,7 +7,7 @@ import type { LendingSummary } from '@/lib/bitfinex';
 
 /** Bitfinex 放貸現況（未設定憑證時 isConfigured 為 false，不發請求） */
 export function useLendingSummary() {
-  const { credentials, isConfigured } = useBitfinexCredentials();
+  const { credentials, isConfigured, isLoading: isCredLoading } = useBitfinexCredentials();
   const [summary, setSummary] = useState<LendingSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,5 +28,8 @@ export function useLendingSummary() {
     fetchSummary();
   }, [fetchSummary]);
 
-  return { summary, error, isConfigured };
+  // 第一次讀取完成前（含讀取憑證中）為 true
+  const loading = isCredLoading || (isConfigured && !summary && !error);
+
+  return { summary, error, isConfigured, loading };
 }
