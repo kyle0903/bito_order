@@ -466,6 +466,30 @@ export default function Home() {
 
       {tab === 'overview' && (
         <>
+          {/* 需要注意：放最上面；有狀況時加黃框，沒狀況只留一行 */}
+          {!loading && (
+            attentions.length > 0 ? (
+              <Card className="mb-6 ring-1 ring-warning-400/50">
+                <CardContent className="py-4">
+                  <h3 className="text-base font-semibold text-warning-400 mb-3">⚠ 需要注意（{attentions.length}）</h3>
+                  <ul className="space-y-2">
+                    {attentions.map(item => (
+                      <li key={item.key} className="text-sm text-neutral-200 flex gap-2">
+                        <span className="text-warning-400">•</span>
+                        <span>{item.text}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            ) : (
+              <p className="mb-4 text-sm text-neutral-400">
+                <span className="text-success-400 mr-2">✓</span>一切正常
+                <span className="text-xs text-neutral-500 ml-2">配置在目標 ±{ALLOCATION_TOLERANCE}% 內{lendingConfigured ? '，放貸無閒置或即將到期' : ''}</span>
+              </p>
+            )
+          )}
+
           {/* 主卡：淨資產與組成、累計損益 */}
           <Card className="mb-6">
             <CardContent className="py-5 space-y-5">
@@ -638,34 +662,6 @@ export default function Home() {
                 </CardContent>
             </Card>
           )}
-
-          {/* 需要注意：只在有狀況時列出 */}
-          <Card>
-              <CardHeader>
-                <h3 className={`text-base font-semibold ${attentions.length > 0 ? 'text-warning-400' : 'text-neutral-100'}`}>
-                  需要注意{attentions.length > 0 && `（${attentions.length}）`}
-                </h3>
-              </CardHeader>
-              <CardContent>
-                {loading ? (
-                  <p className="text-sm text-neutral-400">載入中...</p>
-                ) : attentions.length === 0 ? (
-                  <p className="text-sm text-neutral-400">
-                    <span className="text-success-400 mr-2">✓</span>一切正常
-                    <span className="block text-xs text-neutral-500 mt-1">配置在目標 ±{ALLOCATION_TOLERANCE}% 內{lendingConfigured ? '，放貸無閒置或即將到期' : ''}</span>
-                  </p>
-                ) : (
-                  <ul className="space-y-2">
-                    {attentions.map(item => (
-                      <li key={item.key} className="text-sm text-neutral-200 flex gap-2">
-                        <span className="text-warning-400">•</span>
-                        <span>{item.text}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
         </>
       )}
 
