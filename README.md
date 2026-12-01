@@ -53,7 +53,7 @@
 - 已匯出的訂單會標示「已匯出」，不會重複匯出
 
 **Bitfinex 利息**
-- 列出 2026-12 起每個已結束月份（台灣時間）的放貸利息，一鍵寫入為該月最後一天的「利息」紀錄
+- 列出 2026-09 起（放貸開始的月份）每個已結束月份（台灣時間）的放貸利息，一鍵寫入為該月最後一天的「利息」紀錄
 - 已寫入的月份標示「已同步」，以 `OrderId = BFX-INT-YYYY-MM` 防止重複
 
 ### ⇄ BitoPro (`/bitopro`)
@@ -135,7 +135,7 @@
 
 ### 常見記帳流程
 
-**Bitfinex 放貸**：BitoPro 買入 USDT → 轉帳到 Bitfinex → 兌換成 USD → 每月記一筆利息。2026-12 起的月份到「匯入 → Bitfinex 利息」一鍵寫入（從 API 加總該月利息，記在月底，`OrderId = BFX-INT-YYYY-MM` 防重複）；之前的月份沿用手動紀錄。
+**Bitfinex 放貸**：BitoPro 買入 USDT → 轉帳到 Bitfinex → 兌換成 USD → 每月記一筆利息。所有月份（2026-09 放貸開始起）都到「匯入 → Bitfinex 利息」一鍵寫入（從 API 加總該月利息，記在月底，`OrderId = BFX-INT-YYYY-MM` 防重複），不要再手動記利息，以免重複。
 
 Bitfinex API Key 請建立**唯讀**金鑰，只開啟 Wallets、Margin Funding、Account History 的讀取權限。
 

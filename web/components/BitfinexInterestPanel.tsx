@@ -10,7 +10,7 @@ import { fetchWithBitfinexCredentials, fetchWithNotionCredentials } from '@/lib/
 import type { LedgerEntry, LedgerEntryInput } from '@/lib/ledger';
 
 /** 自動同步的起算月：之前的月份保留手動紀錄 */
-const SYNC_START_MONTH = '2026-12';
+const SYNC_START_MONTH = '2026-09';
 const ORDER_ID_PREFIX = 'BFX-INT-';
 
 interface MonthRow {
