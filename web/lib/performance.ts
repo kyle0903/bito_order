@@ -24,6 +24,9 @@ export interface DailyPoint {
   invested: number; // 累計淨投入（TWD）
 }
 
+/** 某週（週日，最後一筆為今日）各分類的市值（TWD），供配置歷史圖使用 */
+export type AllocationPoint = { date: string } & Partial<Record<Category, number>>;
+
 export interface CategoryPerformance {
   category: Category;
   value: number;
@@ -35,6 +38,7 @@ export interface CategoryPerformance {
 
 export interface PerformanceResult {
   series: DailyPoint[];
+  allocation: AllocationPoint[];
   overall: { value: number; invested: number; xirr: number | null; since: string };
   categories: CategoryPerformance[];
   lendingUsd: { xirr: number | null; since: string } | null; // Bitfinex 放貸以 USD 計的年化（不含匯差）
@@ -155,6 +159,7 @@ export function computePerformance(entries: LedgerEntry[], price: PriceLookup, t
   // 2. 逐日重建持倉並估值
   const quantities = new Map<string, { target: string; platform: string; quantity: number }>();
   const series: DailyPoint[] = [];
+  const allocation: AllocationPoint[] = [];
   const categoryValues = new Map<Category, number>();
   let invested = 0;
   let index = 0;
@@ -171,6 +176,8 @@ export function computePerformance(entries: LedgerEntry[], price: PriceLookup, t
       invested -= overallFlowByDate.get(date) || 0;
 
       const isToday = date === today;
+      const isSample = isToday || new Date(`${date}T00:00:00Z`).getUTCDay() === 0; // 每週日 + 今日
+      const point: AllocationPoint = { date };
       let value = 0;
       quantities.forEach(pos => {
         if (Math.abs(pos.quantity) < EPSILON) return;
@@ -179,8 +186,10 @@ export function computePerformance(entries: LedgerEntry[], price: PriceLookup, t
         const v = pos.quantity * priceOf(pos.target, pos.platform, date);
         value += v;
         if (isToday) categoryValues.set(category, (categoryValues.get(category) || 0) + v);
+        if (isSample) point[category] = (point[category] || 0) + v;
       });
       series.push({ date, value, invested });
+      if (isSample && value > 0) allocation.push(point);
     }
   }
 
@@ -206,6 +215,7 @@ export function computePerformance(entries: LedgerEntry[], price: PriceLookup, t
 
   return {
     series,
+    allocation,
     overall: {
       value: totalValue,
       invested,

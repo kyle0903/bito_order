@@ -629,7 +629,7 @@ export default function Home() {
                       );
                     })()}
                   </div>
-                  <Link href="/performance" className="text-sm text-primary-400 hover:text-primary-300 whitespace-nowrap">績效 →</Link>
+                  <Link href="/analysis" className="text-sm text-primary-400 hover:text-primary-300 whitespace-nowrap">分析 →</Link>
                 </CardHeader>
                 <CardContent>
                   <div className="h-56">

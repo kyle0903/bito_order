@@ -120,7 +120,7 @@ export default function LendingCard({ summary, error, performance, showAmounts, 
             </div>
           )}
           <p className="px-6 py-2 text-xs text-neutral-500 border-t border-neutral-800">
-            * USD 年化以帳本中 Bitfinex 的轉入 / 轉出與目前餘額計算；TWD 年化即績效頁的放貸分類，兩者差距為匯率影響
+            * USD 年化以帳本中 Bitfinex 的轉入 / 轉出與目前餘額計算；TWD 年化即分析頁的放貸分類，兩者差距為匯率影響
           </p>
         </div>
       )}

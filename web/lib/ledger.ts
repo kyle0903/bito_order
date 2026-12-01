@@ -16,7 +16,7 @@ export type EntryType = (typeof ENTRY_TYPES)[number];
 export const GROUPED_TYPES: EntryType[] = ['轉帳', '兌換'];
 
 /** 投資分類（計入總資產與目標配置） */
-export const CATEGORIES = ['台股', '美股', 'BTC', 'ETH', '放貸', '其他'] as const;
+export const CATEGORIES = ['台股', '美股', 'BTC', 'ETH', '放貸', '現金', '其他'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 /** 支付用途（如 Ether.fi 卡片）：不計入總資產與目標配置 */
@@ -58,11 +58,15 @@ export function isClosed(quantity: number): boolean {
   return Math.abs(quantity) < EPSILON;
 }
 
+/** 現金 / 穩定幣（Bitfinex 上的仍算放貸） */
+const CASH_SYMBOLS = ['TWD', 'USD', 'USDT', 'USDC'];
+
 /** 資產分類規則（由上往下比對） */
 export function categorize(target: string, platform: string): AssetCategory {
   const symbol = target.toUpperCase();
   if (platform === 'Ether.fi') return PAYMENT_CATEGORY;
   if (platform === 'Bitfinex') return '放貸';
+  if (CASH_SYMBOLS.includes(symbol)) return '現金';
   if (symbol.endsWith('.TW')) return '台股';
   if (platform === '券商') return '美股';
   if (symbol === 'BTC') return 'BTC';

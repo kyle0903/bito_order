@@ -22,6 +22,7 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   放貸: '#16B157',
   台股: '#EF4444',
   美股: '#06B6D4',
+  現金: '#A78BFA',
   其他: '#A3A3A3',
 };
 
