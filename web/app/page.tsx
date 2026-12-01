@@ -24,6 +24,9 @@ const LENDING_MIN_OFFER = 150;
 const LENDING_EXPIRY_DAYS = 7;
 /** 淨資產組成圓餅圖的顏色 */
 const COMPOSITION_COLORS = { invest: '#0A84FF', life: '#BF5AF2', emergency: '#64D2FF' };
+/** 風險摘要：高風險 = 加密貨幣（穩定幣與法幣除外） */
+const HIGH_RISK_CATEGORIES: AssetCategory[] = ['BTC', 'ETH', '其他'];
+const STABLE_SYMBOLS = ['TWD', 'USD', 'USDT', 'USDC'];
 
 // 顯示用資料介面
 interface AssetDisplay {
@@ -412,6 +415,15 @@ export default function Home() {
     ] : []),
   ];
 
+  // 風險摘要（占淨資產）：生活帳戶算台幣、低風險；交易所上的台幣也算台幣
+  const valuedAssets = assets.filter(asset => asset.hasTWDPair);
+  const usdLinkedTWD = valuedAssets
+    .filter(asset => asset.category !== '台股' && asset.symbol.toUpperCase() !== 'TWD')
+    .reduce((sum, asset) => sum + asset.valueTWD, 0);
+  const highRiskTWD = valuedAssets
+    .filter(asset => HIGH_RISK_CATEGORIES.includes(asset.category) && !STABLE_SYMBOLS.includes(asset.symbol.toUpperCase()))
+    .reduce((sum, asset) => sum + asset.valueTWD, 0);
+
   // 計算單一資產的損益率
   const getProfitLossRate = (asset: AssetDisplay): number => {
     if (!asset.hasTWDPair || asset.totalAmount === 0) return 0;
@@ -578,6 +590,16 @@ export default function Home() {
                             </div>
                           </div>
                         ))}
+                        {netWorth > 0 && (
+                          <p
+                            className="pt-3 border-t border-neutral-800 text-xs text-neutral-400 tabular-nums"
+                            title="美元連動：美股、加密貨幣、放貸（台幣升值時換算後會縮水）；高風險：加密貨幣（不含穩定幣）"
+                          >
+                            占淨資產：美元連動 <span className="text-neutral-100 font-semibold">{((usdLinkedTWD / netWorth) * 100).toFixed(0)}%</span>
+                            <span className="mx-2 text-neutral-600">・</span>
+                            高風險 <span className="text-neutral-100 font-semibold">{((highRiskTWD / netWorth) * 100).toFixed(0)}%</span>
+                          </p>
+                        )}
                       </div>
                     </div>
                   )}
