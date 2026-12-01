@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import DashboardLayout from '@/components/DashboardLayout';
 import Card, { CardHeader, CardContent } from '@/components/Card';
 import Input from '@/components/Input';
@@ -12,6 +12,8 @@ import { useCredentials } from '@/hooks/useCredentials';
 import { useNotionCredentials } from '@/hooks/useNotionCredentials';
 import { fetchWithNotionCredentials } from '@/lib/api';
 import { getBalance } from '@/lib/bitoproClient';
+
+type SettingsTab = 'targets' | 'life' | 'connections';
 
 interface BalanceItem {
   currency: string;
@@ -29,6 +31,7 @@ export default function SettingsPage() {
     clearCredentials: clearNotionCredentials
   } = useNotionCredentials();
 
+  const [tab, setTab] = useState<SettingsTab>('targets');
   const [apiKey, setApiKey] = useState('');
   const [apiSecret, setApiSecret] = useState('');
   const [email, setEmail] = useState('');
@@ -160,329 +163,190 @@ export default function SettingsPage() {
     }
   }, [isNotionConfigured, notionConnectionStatus, testNotionConnection]);
 
+  // 依 Notion 狀態決定預設頁籤；網址帶 ?tab= 時以網址為準（總覽頁的「調整目標」「帳戶設定」會帶）
+  // 只在第一次載入完成時決定，之後儲存設定不會被跳走
+  const tabInitialized = useRef(false);
+  useEffect(() => {
+    if (tabInitialized.current || isNotionLoading) return;
+    tabInitialized.current = true;
+    const fromUrl = new URLSearchParams(window.location.search).get('tab');
+    if (fromUrl === 'targets' || fromUrl === 'life' || fromUrl === 'connections') setTab(fromUrl);
+    else setTab(isNotionConfigured ? 'targets' : 'connections');
+  }, [isNotionLoading, isNotionConfigured]);
+
+  const statusBadge = (loading: boolean, configured: boolean) => (
+    <span className={`px-2 py-1 text-xs font-medium rounded ${loading ? 'bg-neutral-800 text-neutral-400' :
+      configured ? 'bg-success-900/30 text-success-400' : 'bg-warning-900/30 text-warning-400'
+      }`}>
+      {loading ? '載入中...' : configured ? '已設定' : '未設定'}
+    </span>
+  );
+
+  const statusLine = (status: typeof connectionStatus, message: string, extra?: string) => (
+    <div className="flex items-center gap-3 p-3 rounded-2xl bg-neutral-800/50">
+      <div className={`w-2 h-2 rounded-full ${status === 'success' ? 'bg-success-500' :
+        status === 'error' ? 'bg-danger-500' :
+          status === 'testing' ? 'bg-warning-500 animate-pulse' :
+            'bg-neutral-600'
+        }`} />
+      <p className={`text-sm ${status === 'success' ? 'text-success-400' : status === 'error' ? 'text-danger-400' : 'text-neutral-300'}`}>
+        {message || '尚未測試'}
+        {extra && <span className="text-xs text-neutral-500 ml-2">{extra}</span>}
+      </p>
+    </div>
+  );
+
+  const tabs: { key: SettingsTab; label: string }[] = [
+    { key: 'targets', label: '投資目標' },
+    { key: 'life', label: '生活帳戶' },
+    { key: 'connections', label: '連線' },
+  ];
+
   return (
     <DashboardLayout title="設定">
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* 左側：API 設定 */}
-        <div className="space-y-6">
-          {/* API 設定 */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-neutral-100">API 設定</h3>
-                  <p className="text-sm text-neutral-400 mt-1">
-                    設定您的 BitoPro API 憑證
-                  </p>
-                </div>
-                <span className={`px-2 py-1 text-xs font-medium rounded ${isLoading ? 'bg-neutral-800 text-neutral-400' :
-                  isConfigured ? 'bg-success-900/30 text-success-400' : 'bg-warning-900/30 text-warning-400'
-                  }`}>
-                  {isLoading ? '載入中...' : isConfigured ? '已設定' : '未設定'}
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Input
-                label="API 金鑰"
-                type="text"
-                placeholder="輸入您的 API 金鑰"
-                value={apiKey}
-                onChange={(e) => setApiKey(e.target.value)}
-                helperText="您可以在 BitoPro 帳戶設定中找到您的 API 金鑰"
-              />
-              <Input
-                label="API 私鑰"
-                type="password"
-                placeholder="輸入您的 API 私鑰"
-                value={apiSecret}
-                onChange={(e) => setApiSecret(e.target.value)}
-                helperText="請妥善保管您的 API 私鑰，切勿分享給他人"
-              />
-              <Input
-                label="電子郵件"
-                type="email"
-                placeholder="輸入您的 BitoPro 電子郵件"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                helperText="與您 BitoPro 帳戶關聯的電子郵件"
-              />
-              <div className="flex items-center gap-3 pt-2">
-                <Button
-                  variant="primary"
-                  onClick={handleSave}
-                  disabled={!apiKey || !apiSecret || !email}
-                >
-                  {saveSuccess ? '✓ 已儲存！' : '儲存憑證'}
-                </Button>
-                {isConfigured && (
-                  <Button variant="secondary" onClick={handleClear}>
-                    清除憑證
-                  </Button>
-                )}
-              </div>
-              <p className="text-xs text-neutral-500">
-                您的憑證將加密儲存在瀏覽器本機中。
-              </p>
-            </CardContent>
-          </Card>
+      <div className="mb-6 inline-flex rounded-full bg-neutral-900 p-1">
+        {tabs.map(t => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${
+              tab === t.key ? 'bg-white/[0.12] text-white' : 'text-neutral-400 hover:text-white'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-          {/* Notion 設定 */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-base font-semibold text-neutral-100">Notion 設定</h3>
-                  <p className="text-sm text-neutral-400 mt-1">
-                    連結您的 Notion 資產資料庫
-                  </p>
-                </div>
-                <span className={`px-2 py-1 text-xs font-medium rounded ${isNotionLoading ? 'bg-neutral-800 text-neutral-400' :
-                  isNotionConfigured ? 'bg-success-900/30 text-success-400' : 'bg-warning-900/30 text-warning-400'
-                  }`}>
-                  {isNotionLoading ? '載入中...' : isNotionConfigured ? '已設定' : '未設定'}
-                </span>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <Input
-                label="Notion API Token"
-                type="password"
-                placeholder="輸入您的 Notion Integration Token"
-                value={notionApiToken}
-                onChange={(e) => setNotionApiToken(e.target.value)}
-                helperText="在 Notion Integrations 頁面建立整合後取得"
-              />
-              <Input
-                label="Database ID"
-                type="text"
-                placeholder="輸入您的資產資料庫 ID"
-                value={notionDatabaseId}
-                onChange={(e) => setNotionDatabaseId(e.target.value)}
-                helperText="從資料庫 URL 中複製 (notion.so/xxxxx?v=...)"
-              />
+      <div className="max-w-3xl space-y-6">
+        {tab === 'targets' && <AllocationTargetsCard />}
 
-              {/* 連線狀態 */}
-              {isNotionConfigured && (
-                <div className="p-3 rounded-2xl bg-neutral-800/50">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-2 h-2 rounded-full ${notionConnectionStatus === 'success' ? 'bg-success-500' :
-                      notionConnectionStatus === 'error' ? 'bg-danger-500' :
-                        notionConnectionStatus === 'testing' ? 'bg-warning-500 animate-pulse' :
-                          'bg-neutral-600'
-                      }`} />
-                    <p className={`text-sm ${notionConnectionStatus === 'success' ? 'text-success-400' :
-                      notionConnectionStatus === 'error' ? 'text-danger-400' :
-                        'text-neutral-300'
-                      }`}>
-                      {notionConnectionMessage || '尚未測試'}
-                    </p>
-                  </div>
-                </div>
-              )}
+        {tab === 'life' && <LifeAccountsCard credentials={notionCredentials} saveCredentials={saveNotionCredentials} />}
 
-              <div className="flex items-center gap-3 pt-2">
-                <Button
-                  variant="primary"
-                  onClick={handleNotionSave}
-                  disabled={!notionApiToken || !notionDatabaseId}
-                >
-                  {notionSaveSuccess ? '✓ 已儲存！' : '儲存設定'}
-                </Button>
-                {isNotionConfigured && (
-                  <>
-                    <Button variant="secondary" onClick={testNotionConnection} disabled={notionConnectionStatus === 'testing'}>
-                      {notionConnectionStatus === 'testing' ? '測試中...' : '測試連線'}
-                    </Button>
-                    <Button variant="secondary" onClick={handleNotionClear}>
-                      清除設定
-                    </Button>
-                  </>
-                )}
-              </div>
-              <p className="text-xs text-neutral-500">
-                您的 Notion 憑證將加密儲存在瀏覽器本機中。
-              </p>
-            </CardContent>
-          </Card>
+        {tab === 'connections' && (
+          <>
+            <p className="text-xs text-neutral-500">所有憑證都加密儲存在這個瀏覽器中，換裝置需要重新設定</p>
 
-          <LifeAccountsCard credentials={notionCredentials} saveCredentials={saveNotionCredentials} />
-
-          <BitfinexSettingsCard />
-        </div>
-
-        {/* 右側：連線狀態 & 帳戶資訊 */}
-        <div className="space-y-6">
-          {/* 連線狀態 */}
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-neutral-100">連線狀態</h3>
-                {isConfigured && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={testConnection}
-                    disabled={connectionStatus === 'testing'}
-                  >
-                    {connectionStatus === 'testing' ? '測試中...' : '重新測試'}
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {!isConfigured ? (
-                <div className="text-center py-6">
-                  <div className="w-12 h-12 rounded-full bg-neutral-800 flex items-center justify-center mx-auto mb-3">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-6 h-6 text-neutral-500">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
-                    </svg>
-                  </div>
-                  <p className="text-sm text-neutral-400">請先設定 API 憑證</p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {/* 連線狀態指示器 */}
-                  <div className="flex items-center gap-3 p-3 rounded-2xl bg-neutral-800/50">
-                    <div className={`w-3 h-3 rounded-full ${connectionStatus === 'success' ? 'bg-success-500' :
-                      connectionStatus === 'error' ? 'bg-danger-500' :
-                        connectionStatus === 'testing' ? 'bg-warning-500 animate-pulse' :
-                          'bg-neutral-600'
-                      }`} />
-                    <div className="flex-1">
-                      <p className={`text-sm font-medium ${connectionStatus === 'success' ? 'text-success-400' :
-                        connectionStatus === 'error' ? 'text-danger-400' :
-                          'text-neutral-300'
-                        }`}>
-                        {connectionMessage || '尚未測試'}
-                      </p>
-                      {lastTestTime && connectionStatus === 'success' && (
-                        <p className="text-xs text-neutral-500 mt-0.5">
-                          最後測試：{lastTestTime.toLocaleTimeString('zh-TW')}
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-
-          {/* 帳戶資訊 */}
-          {isConfigured && (
+            {/* Notion：帳本資料庫（必填） */}
             <Card>
               <CardHeader>
-                <h3 className="text-base font-semibold text-neutral-100">帳戶餘額</h3>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-base font-semibold text-neutral-100">Notion</h3>
+                    <p className="text-sm text-neutral-400 mt-1">投資帳本資料庫（必填，總覽與分析都靠它）</p>
+                  </div>
+                  {statusBadge(isNotionLoading, isNotionConfigured)}
+                </div>
               </CardHeader>
-              <CardContent>
-                {connectionStatus === 'testing' ? (
-                  <div className="text-center py-4">
-                    <p className="text-sm text-neutral-400">載入中...</p>
-                  </div>
-                ) : connectionStatus === 'error' ? (
-                  <div className="text-center py-4">
-                    <p className="text-sm text-danger-400">無法取得帳戶資訊</p>
-                  </div>
-                ) : accountBalances.length === 0 ? (
-                  <div className="text-center py-4">
-                    <p className="text-sm text-neutral-400">尚無餘額資料</p>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {accountBalances.slice(0, 8).map((balance) => (
-                      <div key={balance.currency} className="flex justify-between items-center py-2 border-b border-neutral-800 last:border-0">
-                        <span className="text-sm font-medium text-neutral-300">{balance.currency.toUpperCase()}</span>
-                        <div className="text-right">
-                          <p className="text-sm font-semibold text-neutral-100 tabular-nums">
-                            {parseFloat(balance.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
-                          </p>
-                          <p className="text-xs text-neutral-500 tabular-nums">
-                            可用：{parseFloat(balance.available).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                    {accountBalances.length > 8 && (
-                      <p className="text-xs text-neutral-500 text-center pt-2">
-                        還有 {accountBalances.length - 8} 種資產...
-                      </p>
-                    )}
-                  </div>
-                )}
+              <CardContent className="space-y-4">
+                <Input
+                  label="Notion API Token"
+                  type="password"
+                  placeholder="輸入您的 Notion Integration Token"
+                  value={notionApiToken}
+                  onChange={(e) => setNotionApiToken(e.target.value)}
+                  helperText="在 Notion Integrations 頁面建立整合後取得"
+                />
+                <Input
+                  label="Database ID"
+                  type="text"
+                  placeholder="輸入您的資產資料庫 ID"
+                  value={notionDatabaseId}
+                  onChange={(e) => setNotionDatabaseId(e.target.value)}
+                  helperText="從資料庫 URL 中複製 (notion.so/xxxxx?v=...)"
+                />
+                {isNotionConfigured && statusLine(notionConnectionStatus, notionConnectionMessage)}
+                <div className="flex items-center gap-3 pt-2">
+                  <Button variant="primary" onClick={handleNotionSave} disabled={!notionApiToken || !notionDatabaseId}>
+                    {notionSaveSuccess ? '✓ 已儲存！' : '儲存設定'}
+                  </Button>
+                  {isNotionConfigured && (
+                    <>
+                      <Button variant="secondary" onClick={testNotionConnection} disabled={notionConnectionStatus === 'testing'}>
+                        {notionConnectionStatus === 'testing' ? '測試中...' : '測試連線'}
+                      </Button>
+                      <Button variant="secondary" onClick={handleNotionClear}>清除設定</Button>
+                    </>
+                  )}
+                </div>
               </CardContent>
             </Card>
-          )}
 
-          {/* 快速連結 */}
-          <Card>
-            <CardHeader>
-              <h3 className="text-base font-semibold text-neutral-100">快速連結</h3>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                <a
-                  href="https://github.com/bitoex/bitopro-offical-api-docs"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-3 p-3 rounded-2xl bg-neutral-800/50 hover:bg-neutral-800 transition-colors group"
-                >
-                  <div className="w-8 h-8 rounded-xl bg-primary-900/50 flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-primary-400">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-                    </svg>
+            {/* BitoPro：憑證、連線狀態與餘額 */}
+            <Card>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-base font-semibold text-neutral-100">BitoPro</h3>
+                    <p className="text-sm text-neutral-400 mt-1">下單與匯入成交紀錄用</p>
                   </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-neutral-200 group-hover:text-neutral-100">API 文件</p>
-                    <p className="text-xs text-neutral-500">查看 BitoPro API 文件</p>
-                  </div>
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-neutral-500 group-hover:text-neutral-400">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                  </svg>
-                </a>
-                <a
-                  href="https://www.bitopro.com/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-3 p-3 rounded-2xl bg-neutral-800/50 hover:bg-neutral-800 transition-colors group"
-                >
-                  <div className="w-8 h-8 rounded-xl bg-primary-900/50 flex items-center justify-center">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-primary-400">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418" />
-                    </svg>
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-neutral-200 group-hover:text-neutral-100">BitoPro 官網</p>
-                    <p className="text-xs text-neutral-500">前往 BitoPro 交易所</p>
-                  </div>
-                  <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="w-4 h-4 text-neutral-500 group-hover:text-neutral-400">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                  </svg>
-                </a>
-              </div>
-            </CardContent>
-          </Card>
-
-          <AllocationTargetsCard />
-
-          {/* 關於 */}
-          <Card>
-            <CardHeader>
-              <h3 className="text-base font-semibold text-neutral-100">關於</h3>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-neutral-400">版本</span>
-                  <span className="font-medium text-neutral-100">1.0.0</span>
+                  {statusBadge(isLoading, isConfigured)}
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-neutral-400">API 版本</span>
-                  <span className="font-medium text-neutral-100">v3</span>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <Input
+                  label="API 金鑰"
+                  type="text"
+                  placeholder="輸入您的 API 金鑰"
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  helperText="您可以在 BitoPro 帳戶設定中找到您的 API 金鑰"
+                />
+                <Input
+                  label="API 私鑰"
+                  type="password"
+                  placeholder="輸入您的 API 私鑰"
+                  value={apiSecret}
+                  onChange={(e) => setApiSecret(e.target.value)}
+                  helperText="請妥善保管您的 API 私鑰，切勿分享給他人"
+                />
+                <Input
+                  label="電子郵件"
+                  type="email"
+                  placeholder="輸入您的 BitoPro 電子郵件"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  helperText="與您 BitoPro 帳戶關聯的電子郵件"
+                />
+                {isConfigured && statusLine(
+                  connectionStatus,
+                  connectionMessage,
+                  lastTestTime && connectionStatus === 'success' ? `最後測試：${lastTestTime.toLocaleTimeString('zh-TW')}` : undefined,
+                )}
+                {isConfigured && connectionStatus === 'success' && accountBalances.length > 0 && (
+                  <div className="rounded-2xl bg-neutral-800/50 divide-y divide-neutral-800 text-sm">
+                    {accountBalances.map((balance) => (
+                      <div key={balance.currency} className="px-3 py-2 flex justify-between items-center">
+                        <span className="font-medium text-neutral-300">{balance.currency.toUpperCase()}</span>
+                        <span className="text-right tabular-nums text-neutral-100">
+                          {parseFloat(balance.amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
+                          <span className="block text-xs text-neutral-500">
+                            可用 {parseFloat(balance.available).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 8 })}
+                          </span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <div className="flex items-center gap-3 pt-2">
+                  <Button variant="primary" onClick={handleSave} disabled={!apiKey || !apiSecret || !email}>
+                    {saveSuccess ? '✓ 已儲存！' : '儲存憑證'}
+                  </Button>
+                  {isConfigured && (
+                    <>
+                      <Button variant="secondary" onClick={testConnection} disabled={connectionStatus === 'testing'}>
+                        {connectionStatus === 'testing' ? '測試中...' : '測試連線'}
+                      </Button>
+                      <Button variant="secondary" onClick={handleClear}>清除憑證</Button>
+                    </>
+                  )}
                 </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+              </CardContent>
+            </Card>
+
+            <BitfinexSettingsCard />
+          </>
+        )}
       </div>
     </DashboardLayout>
   );

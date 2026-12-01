@@ -31,7 +31,7 @@ export default function AllocationTargetsCard() {
     <Card>
       <CardHeader>
         <h3 className="text-base font-semibold text-neutral-100">目標配置</h3>
-        <p className="text-xs text-neutral-400 mt-1">放貸 = Bitfinex 上的資產；其他 = 不屬於前述分類的資產</p>
+        <p className="text-xs text-neutral-400 mt-1">放貸 = Bitfinex 上的資產；現金 = TWD、USD、USDT、USDC（不含 Bitfinex）；其他 = 不屬於前述分類的資產</p>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">

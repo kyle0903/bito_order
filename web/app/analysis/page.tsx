@@ -97,7 +97,7 @@ export default function AnalysisPage() {
               <h3 className="text-base font-semibold text-neutral-100">配置變化</h3>
               <p className="text-xs text-neutral-500 mt-1">每週日各分類占投資資產的比例（最後一點為今日），不含生活帳戶與支付分類</p>
             </div>
-            <Link href="/settings" className="text-sm text-primary-400 hover:text-primary-300 whitespace-nowrap">調整目標</Link>
+            <Link href="/settings?tab=targets" className="text-sm text-primary-400 hover:text-primary-300 whitespace-nowrap">調整目標</Link>
           </CardHeader>
           <CardContent>
             <div className="h-96">

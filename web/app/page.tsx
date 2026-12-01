@@ -550,7 +550,7 @@ export default function Home() {
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                   <h3 className="text-base font-semibold text-neutral-100">資產組成</h3>
-                  <Link href="/settings" className="text-sm text-primary-400 hover:text-primary-300">帳戶設定</Link>
+                  <Link href="/settings?tab=life" className="text-sm text-primary-400 hover:text-primary-300">帳戶設定</Link>
                 </CardHeader>
                 <CardContent>
                   {loading ? (
@@ -589,7 +589,7 @@ export default function Home() {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">
                 <h3 className="text-base font-semibold text-neutral-100">投資配置</h3>
-                <Link href="/settings" className="text-sm text-primary-400 hover:text-primary-300">調整目標</Link>
+                <Link href="/settings?tab=targets" className="text-sm text-primary-400 hover:text-primary-300">調整目標</Link>
               </CardHeader>
               <CardContent>
                 {loading ? (

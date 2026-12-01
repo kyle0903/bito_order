@@ -65,9 +65,10 @@
 - 可用餘額查詢、當前掛單列表與一鍵取消
 
 ### ⚙️ 設定 (`/settings`)
-- BitoPro API 憑證（API Key / Secret / Email）、Notion API 憑證（Token / Database ID）與 Bitfinex 唯讀 API 憑證（Key / Secret），含連線驗證
-- 目標配置編輯（加總須為 100%，預設 BTC 40%、放貸 50%、ETH 10%）
-- 生活帳戶：填入記帳 App 的帳戶與交易 Database ID（共用 Notion token，兩個資料庫需加入同一個 integration），唯讀計算各帳戶餘額
+分為三個頁籤（網址可帶 `?tab=targets|life|connections` 直接開啟；Notion 未設定時預設開「連線」）：
+- **投資目標**：目標配置編輯（加總須為 100%，預設 BTC 40%、放貸 50%、ETH 10%）
+- **生活帳戶**：填入記帳 App 的帳戶與交易 Database ID（共用 Notion token，兩個資料庫需加入同一個 integration），唯讀計算各帳戶餘額；每個帳戶指定用途（生活資金 / 緊急預備金 / 不計入），設定緊急預備金目標金額
+- **連線**：Notion（Token / Database ID）、BitoPro（API Key / Secret / Email，含連線狀態與餘額）、Bitfinex 唯讀 API（Key / Secret），皆含連線驗證
 - 憑證與目標配置皆儲存於瀏覽器 localStorage（憑證經 XOR + Base64 混淆）
 
 ---
