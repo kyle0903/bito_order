@@ -7,6 +7,8 @@ import Card, { CardHeader, CardContent } from '@/components/Card';
 import PerformanceChart from '@/components/PerformanceChart';
 import { CATEGORY_COLORS } from '@/components/AssetPieChart';
 import AllocationHistoryChart from '@/components/AllocationHistoryChart';
+import IncomeChart from '@/components/IncomeChart';
+import { INCOME_KINDS, type IncomeMonth } from '@/lib/performance';
 import { usePerformance, isUnderOneYear, formatPercent } from '@/hooks/usePerformance';
 
 const pnlColor = (n: number | null) => (n === null ? 'text-neutral-400' : n >= 0 ? 'text-success-400' : 'text-danger-400');
@@ -14,6 +16,7 @@ const pnlColor = (n: number | null) => (n === null ? 'text-neutral-400' : n >= 0
 const TABS = [
   { key: 'returns', label: '報酬' },
   { key: 'allocation', label: '配置' },
+  { key: 'income', label: '收入' },
 ] as const;
 
 export default function AnalysisPage() {
@@ -67,6 +70,20 @@ export default function AnalysisPage() {
     },
   ];
 
+  // 收入：今年累計、近 12 個完整月份的月平均（不含本月，避免月中拉低）、本月至今
+  const income = data?.income || [];
+  const monthTotal = (m: IncomeMonth) => INCOME_KINDS.reduce((sum, k) => sum + m[k], 0);
+  const thisMonth = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 7);
+  const ytd = income.filter(m => m.month.slice(0, 4) === thisMonth.slice(0, 4)).reduce((sum, m) => sum + monthTotal(m), 0);
+  const last12 = income.filter(m => m.month < thisMonth).slice(-12);
+  const avg12 = last12.length > 0 ? last12.reduce((sum, m) => sum + monthTotal(m), 0) / last12.length : 0;
+  const current = income.find(m => m.month === thisMonth);
+  const incomeKpis = [
+    { label: `${thisMonth.slice(0, 4)} 年累計`, value: ytd, sub: `1 月到本月的利息、股利與回饋` },
+    { label: '近 12 個月月均', value: avg12, sub: last12.length > 0 ? `${last12[0].month} ～ ${last12[last12.length - 1].month}（不含本月）` : '尚無完整月份' },
+    { label: '本月至今', value: current ? monthTotal(current) : 0, sub: '放貸利息通常月底才寫入' },
+  ];
+
   return (
     <DashboardLayout title="分析">
       {error && (
@@ -89,6 +106,42 @@ export default function AnalysisPage() {
           </button>
         ))}
       </div>
+
+      {tab === 'income' && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            {incomeKpis.map(kpi => (
+              <Card key={kpi.label}>
+                <CardContent className="py-5">
+                  <p className="text-sm font-medium text-neutral-400 mb-1">{kpi.label}</p>
+                  <p className="text-3xl font-bold tabular-nums text-success-400">{loading ? '...' : money(kpi.value)}</p>
+                  {!loading && <p className="text-xs text-neutral-400 mt-1">{kpi.sub}</p>}
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          <Card>
+            <CardHeader>
+              <h3 className="text-base font-semibold text-neutral-100">每月收入</h3>
+              <p className="text-xs text-neutral-500 mt-1">利息、配股與回饋以入帳當日價格換算台幣，現金股利為實收金額</p>
+            </CardHeader>
+            <CardContent>
+              <div className="h-80">
+                {loading ? (
+                  <div className="flex items-center justify-center h-full text-sm text-neutral-400">計算中...</div>
+                ) : (
+                  <IncomeChart data={income} showAmounts={showAmounts} />
+                )}
+              </div>
+            </CardContent>
+            <div className="px-6 py-3 text-xs text-neutral-500 border-t border-neutral-800 space-y-1">
+              <p>* 放貸利息 = Bitfinex 的利息紀錄（每月寫入一次，記在月底，所以本月通常要到月底才會出現）</p>
+              <p>* 股利 = 現金股利與配股；質押與其他 = 其他平台的利息（如質押獎勵）；回饋 = Ether.fi 卡片回饋</p>
+            </div>
+          </Card>
+        </>
+      )}
 
       {tab === 'allocation' && (
         <Card>

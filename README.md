@@ -23,7 +23,7 @@
 - 每筆借出資金的金額、年利率、期間與剩餘天數，已借出 / 掛單中 / 閒置資金，本月至今利息，以及 USD 年化（放貸本身）與 TWD 年化（含匯差）
 
 ### ↗ 分析 (`/analysis`，舊網址 `/performance` 會導向這裡)
-分為「報酬」與「配置」兩個頁籤：
+分為「報酬」、「配置」、「收入」三個頁籤：
 
 **報酬**
 - 從帳本與每日收盤價**重建歷史淨值**，畫出**累計損益走勢**（每日淨值 − 當時累計淨投入；0 以上綠、以下紅）
@@ -32,6 +32,11 @@
 
 **配置**
 - 各分類占投資資產比例的**每週變化**（百分比堆疊面積圖，每週日一點、最後一點為今日），不含生活帳戶與支付分類
+
+**收入**
+- 每月收入堆疊長條圖，分四種來源：放貸利息（Bitfinex 利息）、股利（現金股利與券商配股）、質押與其他（其他平台的利息）、回饋（Ether.fi）
+- 利息、配股與回饋以入帳當日價格換算台幣，現金股利為實收金額
+- 今年累計、近 12 個完整月份的月平均（不含本月）、本月至今
 
 ### ✎ 記帳 (`/ledger`)
 - 新增買入、賣出、利息、股利、轉帳、兌換、調整七種紀錄
@@ -148,7 +153,7 @@ Bitfinex API Key 請建立**唯讀**金鑰，只開啟 Wallets、Margin Funding�
 web/
 ├── app/                          # Next.js App Router
 │   ├── page.tsx                  # 資產總覽
-│   ├── analysis/page.tsx         # 分析（報酬、配置變化）；performance/ 導向這裡
+│   ├── analysis/page.tsx         # 分析（報酬、配置變化、收入）；performance/ 導向這裡
 │   ├── ledger/page.tsx           # 記帳
 │   ├── import/page.tsx           # 匯入（BitoPro 訂單 / Bitfinex 利息頁籤）
 │   ├── bitopro/page.tsx          # BitoPro（行情 / 交易頁籤）
@@ -174,6 +179,8 @@ web/
 │   ├── DashboardLayout.tsx       # 頁面 Layout 容器
 │   ├── AssetPieChart.tsx         # 分類圓餅圖與分類顏色
 │   ├── PerformanceChart.tsx      # 累計損益走勢圖
+│   ├── AllocationHistoryChart.tsx # 分類比例每週變化（堆疊面積圖）
+│   ├── IncomeChart.tsx           # 每月收入堆疊長條圖
 │   ├── AssetBadges.tsx           # 資產圖示、平台標籤
 │   ├── MarketPanel.tsx           # BitoPro 行情（TWD 交易對、拖放排序）
 │   ├── TradingPanel.tsx          # BitoPro 下單、餘額、掛單

@@ -27,6 +27,13 @@ export interface DailyPoint {
 /** 某週（週日，最後一筆為今日）各分類的市值（TWD），供配置歷史圖使用 */
 export type AllocationPoint = { date: string } & Partial<Record<Category, number>>;
 
+/** 收入來源：放貸利息（Bitfinex）、股利（現金股利與配股）、回饋（Ether.fi）、質押與其他利息 */
+export const INCOME_KINDS = ['放貸利息', '股利', '質押與其他', '回饋'] as const;
+export type IncomeKind = (typeof INCOME_KINDS)[number];
+
+/** 某月各來源的收入（TWD，以入帳當日價格換算） */
+export type IncomeMonth = { month: string } & Record<IncomeKind, number>;
+
 export interface CategoryPerformance {
   category: Category;
   value: number;
@@ -39,6 +46,7 @@ export interface CategoryPerformance {
 export interface PerformanceResult {
   series: DailyPoint[];
   allocation: AllocationPoint[];
+  income: IncomeMonth[]; // 第一筆收入的月份到本月，沒收入的月份為 0
   overall: { value: number; invested: number; xirr: number | null; since: string };
   categories: CategoryPerformance[];
   lendingUsd: { xirr: number | null; since: string } | null; // Bitfinex 放貸以 USD 計的年化（不含匯差）
@@ -69,6 +77,48 @@ function lendingUsdXirr(entries: LedgerEntry[], today: string): { xirr: number |
   if (flows.length === 0) return null;
   flows.sort((a, b) => (a.date < b.date ? -1 : 1));
   return { xirr: xirr([...flows, { date: today, amount: balance }]), since: flows[0].date };
+}
+
+/**
+ * 每月收入：利息以數量 × 入帳當日價格換算 TWD，股利為實收金額（-Amount）
+ * 利息依平台分來源：Bitfinex → 放貸利息、Ether.fi → 回饋、券商（配股）→ 股利、其他 → 質押與其他
+ */
+function monthlyIncome(entries: LedgerEntry[], priceOf: (target: string, platform: string, date: string) => number, today: string): IncomeMonth[] {
+  const byMonth = new Map<string, IncomeMonth>();
+  const add = (date: string, kind: IncomeKind, value: number) => {
+    if (!(value > 0)) return;
+    const month = date.slice(0, 7);
+    if (!byMonth.has(month)) byMonth.set(month, { month, 放貸利息: 0, 股利: 0, 質押與其他: 0, 回饋: 0 });
+    byMonth.get(month)![kind] += value;
+  };
+
+  for (const e of entries) {
+    if (e.type === '股利') {
+      add(e.date, '股利', -e.amount);
+    } else if (e.type === '利息') {
+      const kind: IncomeKind = e.platform === 'Bitfinex' ? '放貸利息'
+        : e.platform === 'Ether.fi' ? '回饋'
+          : e.platform === '券商' ? '股利'
+            : '質押與其他';
+      add(e.date, kind, e.quantity * priceOf(e.target, e.platform, e.date));
+    }
+  }
+  if (byMonth.size === 0) return [];
+
+  // 補齊中間沒有收入的月份
+  const result: IncomeMonth[] = [];
+  const first = Array.from(byMonth.keys()).sort()[0];
+  const last = today.slice(0, 7);
+  let [year, mon] = first.split('-').map(Number);
+  for (let month = first; month <= last; month = `${year}-${String(mon).padStart(2, '0')}`) {
+    result.push(byMonth.get(month) || { month, 放貸利息: 0, 股利: 0, 質押與其他: 0, 回饋: 0 });
+    mon++;
+    if (mon > 12) {
+      year++;
+      mon = 1;
+    }
+  }
+  return result;
 }
 
 const EPSILON = 1e-8;
@@ -216,6 +266,7 @@ export function computePerformance(entries: LedgerEntry[], price: PriceLookup, t
   return {
     series,
     allocation,
+    income: monthlyIncome(sorted, priceOf, today),
     overall: {
       value: totalValue,
       invested,
