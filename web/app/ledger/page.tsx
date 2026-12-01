@@ -467,7 +467,11 @@ export default function LedgerPage() {
                               : first.type === '賣出' ? 'text-danger-400'
                                 : 'text-primary-400'
                           }>{first.type}</span>
-                          {first.orderId && <span className="ml-1 text-xs text-neutral-500">BitoPro 匯出</span>}
+                          {first.orderId && (
+                            <span className="ml-1 text-xs text-neutral-500">
+                              {first.orderId.startsWith('BFX-') ? 'Bitfinex 匯入' : 'BitoPro 匯出'}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap text-neutral-300">
                           {pair && first.platform !== second.platform ? `${first.platform} → ${second.platform}` : first.platform}
