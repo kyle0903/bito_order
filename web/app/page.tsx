@@ -16,6 +16,7 @@ import LendingCard, { DAY_MS } from '@/components/LendingCard';
 import { useLendingSummary } from '@/hooks/useLendingSummary';
 import { useLifeAccounts } from '@/hooks/useLifeAccounts';
 import { useEmergencyFundTarget } from '@/hooks/useEmergencyFundTarget';
+import { useHighRiskLimit } from '@/hooks/useHighRiskLimit';
 import Link from 'next/link';
 
 /** Bitfinex 放貸單筆最低掛單金額（USD） */
@@ -63,6 +64,7 @@ export default function Home() {
   const { summary: lending, error: lendingError, isConfigured: lendingConfigured } = useLendingSummary();
   const life = useLifeAccounts();
   const { target: emergencyTarget } = useEmergencyFundTarget();
+  const { limit: highRiskLimit } = useHighRiskLimit();
   const [tab, setTab] = useState<'overview' | 'holdings' | 'lending'>('overview');
   const [assets, setAssets] = useState<AssetDisplay[]>([]);
   const [closedAssets, setClosedAssets] = useState<AssetDisplay[]>([]);
@@ -423,6 +425,15 @@ export default function Home() {
   const highRiskTWD = valuedAssets
     .filter(asset => HIGH_RISK_CATEGORIES.includes(asset.category) && !STABLE_SYMBOLS.includes(asset.symbol.toUpperCase()))
     .reduce((sum, asset) => sum + asset.valueTWD, 0);
+
+  // 高風險上限：以淨資產為分母（未連結生活帳戶時用投資資產）
+  const riskBase = life.accounts ? netWorth : totalValueTWD;
+  if (highRiskLimit > 0 && riskBase > 0 && (highRiskTWD / riskBase) * 100 > highRiskLimit) {
+    attentions.push({
+      key: 'high-risk',
+      text: `高風險資產占${life.accounts ? '淨資產' : '投資資產'} ${((highRiskTWD / riskBase) * 100).toFixed(0)}%，超過上限 ${highRiskLimit}%，約需減少 NT$ ${formatAmount(highRiskTWD - (highRiskLimit / 100) * riskBase, { maximumFractionDigits: 0 })}`,
+    });
+  }
 
   // 計算單一資產的損益率
   const getProfitLossRate = (asset: AssetDisplay): number => {

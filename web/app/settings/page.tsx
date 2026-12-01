@@ -8,6 +8,7 @@ import Button from '@/components/Button';
 import AllocationTargetsCard from '@/components/AllocationTargetsCard';
 import BitfinexSettingsCard from '@/components/BitfinexSettingsCard';
 import LifeAccountsCard from '@/components/LifeAccountsCard';
+import HighRiskLimitCard from '@/components/HighRiskLimitCard';
 import { useCredentials } from '@/hooks/useCredentials';
 import { useNotionCredentials } from '@/hooks/useNotionCredentials';
 import { fetchWithNotionCredentials } from '@/lib/api';
@@ -219,7 +220,12 @@ export default function SettingsPage() {
       </div>
 
       <div className="max-w-3xl space-y-6">
-        {tab === 'targets' && <AllocationTargetsCard />}
+        {tab === 'targets' && (
+          <>
+            <AllocationTargetsCard />
+            <HighRiskLimitCard />
+          </>
+        )}
 
         {tab === 'life' && <LifeAccountsCard credentials={notionCredentials} saveCredentials={saveNotionCredentials} />}
 
